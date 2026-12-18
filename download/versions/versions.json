@@ -1,5 +1,13 @@
 [
   {
+    "version": "3.4",
+    "url": "https://github.com/rasakrijas95-prog/gemini-grammar-fix/raw/main/download/versions/GeminiGrammarFix_v3.4.exe",
+    "sha256": "5ca03d7212a8f67d263eedda09edf5fb9d6d80b952721bfba5049ddabd27f2d6",
+    "notes": "Hi! This is free now.\n\n- Messages from the developer now appear as a popup",
+    "mandatory": false,
+    "published": "2026-12-18"
+  },
+  {
     "version": "3.3",
     "url": "https://github.com/rasakrijas95-prog/gemini-grammar-fix/raw/main/download/versions/GeminiGrammarFix_v3.3.exe",
     "sha256": "3768f3624bd19d77fa4e8ce6f7288d054d5965aa3370a4dc9a33536de689b662",

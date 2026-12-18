@@ -35,7 +35,7 @@ except Exception:
 # ============================================================== constants
 APP_NAME = "GeminiGrammarFix"
 APP_TITLE = "Gemini Grammar Fix"
-VERSION = "3.3"
+VERSION = "3.4"
 CONFIG_DIR = Path(os.getenv("APPDATA", str(Path.home()))) / APP_NAME
 CONFIG_FILE = CONFIG_DIR / "config.json"
 LOG_FILE = CONFIG_DIR / "log.txt"
@@ -892,6 +892,15 @@ def version_tuple(v: str):
     return tuple(int(x) for x in re.findall(r"\d+", v or "0")) or (0,)
 
 
+def fetch_announcement() -> dict:
+    """announcement.json sits next to latest.json in the repository."""
+    url = MANIFEST_URL.rsplit("/", 1)[0] + "/announcement.json"
+    req = urllib.request.Request(f"{url}?t={int(time.time())}", headers={
+        "User-Agent": f"{APP_NAME}/{VERSION}", "Cache-Control": "no-cache"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return json.loads(r.read().decode("utf-8-sig"))
+
+
 def fetch_manifest() -> dict:
     sep = "&" if "?" in MANIFEST_URL else "?"
     req = urllib.request.Request(f"{MANIFEST_URL}{sep}t={int(time.time())}", headers={
@@ -1098,6 +1107,37 @@ class UpdateDialog(ctk.CTkToplevel):
             launch(tmp, "--apply-update", sys.executable, "--wait-pid", str(os.getpid()))
             self.app.quit()
         return go
+
+
+class MessageDialog(ctk.CTkToplevel):
+    """A message from the developer, sent to every user via announcement.json."""
+
+    def __init__(self, app, msg: dict):
+        super().__init__(app.root, fg_color=CARD)
+        self.title(APP_TITLE)
+        self.resizable(False, False)
+        sw, sh = self.winfo_screenwidth(), self.winfo_screenheight()
+        self.geometry(f"440x330+{(sw - 440) // 2}+{(sh - 330) // 3}")
+        self.attributes("-topmost", True)
+        try:
+            self.after(250, lambda: self.iconbitmap(resource_path("app.ico")))
+        except Exception:
+            pass
+        GradientBanner(self, 96, msg.get("title") or "Message", f"From the developer of "
+                       f"{APP_TITLE}", "").pack(fill="x")
+        ctk.CTkLabel(self, text=msg.get("message", ""), font=ctk.CTkFont(FONT, 17, "bold"),
+                     text_color=TEXT, wraplength=390, justify="left", anchor="w").pack(
+            fill="both", expand=True, padx=24, pady=(18, 6))
+        row = ctk.CTkFrame(self, fg_color="transparent")
+        row.pack(fill="x", side="bottom", padx=22, pady=18)
+        accent_button(row, "OK", self.destroy, width=110, height=40).pack(side="right")
+        link = (msg.get("link") or "").strip()
+        if link.startswith("https://"):
+            ghost_button(row, (msg.get("link_text") or "Open link") + " ↗",
+                         lambda: webbrowser.open(link), width=150, height=40).pack(
+                side="right", padx=8)
+        self.lift()
+        self.focus_force()
 
 
 def uninstall_app(app) -> None:
@@ -1808,8 +1848,35 @@ class App:
                 safe_copy(original)
 
     # ------------------------------------------------------------ updates
+    def check_messages(self):
+        if not MANIFEST_URL:
+            return
+
+        def worker():
+            try:
+                m = fetch_announcement()
+            except Exception as e:
+                log(f"message check failed: {e!r}")
+                return
+            mid = str(m.get("id", "")).strip()
+            seen = self.cfg.setdefault("seen_messages", [])
+            if not (m.get("active") and mid and m.get("message")) or mid in seen:
+                return
+            seen.append(mid)
+            del seen[:-50]
+            save_config(self.cfg)
+            if "--updated" in sys.argv and m.get("in_release_notes"):
+                log(f"message {mid} already shown in the update popup")
+                return
+            log(f"showing message {mid}")
+            self.ui(lambda: MessageDialog(self, m))
+            self.notify(m.get("message", "")[:120])
+
+        threading.Thread(target=worker, daemon=True).start()
+
     def auto_check_updates(self):
         self.check_updates(manual=False)
+        self.root.after(4000, self.check_messages)
         self.root.after(CHECK_EVERY_MS, self.auto_check_updates)
 
     def check_updates(self, manual=False):

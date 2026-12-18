@@ -46,3 +46,26 @@ Each update:
   updates; GitHub suggests keeping repositories under about 1 GB.
 - The app installs to `%LOCALAPPDATA%\Programs\GeminiGrammarFix\`. Users can remove
   it with **Help → Uninstall**.
+
+## Send a popup message to all users (no new version needed)
+Edit `announcement.json` in the repository (on GitHub: open the file → pencil icon →
+**Commit changes**), or ask Claude to do it:
+
+```json
+{
+  "id": "2026-12-25-holiday",
+  "active": true,
+  "title": "Season's greetings!",
+  "message": "Happy holidays from Gemini Grammar Fix.",
+  "link": "",
+  "link_text": ""
+}
+```
+
+- Give each new message a **new `id`**. Each user sees a message once, and a new id
+  makes it show again.
+- `"active": false` switches the message off.
+- `link` (optional, must start with https://) adds a button, such as a survey or news page.
+- Apps check at start-up and every 6 hours. GitHub can take about 5 minutes to serve the
+  new file after you commit it.
+- Messages need version 3.4 or newer. Older copies get the update popup first.
