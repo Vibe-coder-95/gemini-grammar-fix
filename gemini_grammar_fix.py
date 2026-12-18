@@ -35,7 +35,7 @@ except Exception:
 # ============================================================== constants
 APP_NAME = "GeminiGrammarFix"
 APP_TITLE = "Gemini Grammar Fix"
-VERSION = "3.4"
+VERSION = "3.5"
 CONFIG_DIR = Path(os.getenv("APPDATA", str(Path.home()))) / APP_NAME
 CONFIG_FILE = CONFIG_DIR / "config.json"
 LOG_FILE = CONFIG_DIR / "log.txt"
@@ -1163,6 +1163,187 @@ def uninstall_app(app) -> None:
     app.quit()
 
 
+# ============================================================== Google sign-in
+# Desktop "loopback" OAuth flow with PKCE: the system browser opens Google's sign-in
+# page, Google redirects back to a one-time local address, and we read the person's
+# name, email and photo from the ID token. The ID token is then sent to the
+# developer's Apps Script endpoint, which checks it with Google and adds one row to
+# a private Google Sheet. No passwords or tokens are stored on the PC.
+try:
+    GOOGLE_CLIENT_ID = getattr(build_config, "GOOGLE_CLIENT_ID", "")
+    GOOGLE_CLIENT_SECRET = getattr(build_config, "GOOGLE_CLIENT_SECRET", "")
+    USERS_ENDPOINT = getattr(build_config, "USERS_ENDPOINT", "")
+except NameError:
+    GOOGLE_CLIENT_ID = GOOGLE_CLIENT_SECRET = USERS_ENDPOINT = ""
+SIGN_IN_ENABLED = bool(GOOGLE_CLIENT_ID)
+PRIVACY_URL = (f"https://github.com/{UPDATE_REPO}/blob/main/PRIVACY.md"
+               if UPDATE_REPO else "")
+
+SIGNED_IN_PAGE = """<!doctype html><meta charset="utf-8"><title>{title}</title>
+<body style="font-family:Segoe UI,Arial,sans-serif;background:#0F1117;color:#E8ECF5;
+display:flex;align-items:center;justify-content:center;height:100vh;margin:0">
+<div style="text-align:center;padding:40px 48px;border-radius:20px;background:#1B1F2C;
+border:1px solid #2A3042"><div style="font-size:44px">{icon}</div>
+<h2 style="margin:10px 0 6px">{title}</h2><p style="color:#8C95AB">{text}</p></div>"""
+
+
+def _b64url(data: bytes) -> str:
+    import base64
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+
+
+def _jwt_payload(token: str) -> dict:
+    import base64
+    part = token.split(".")[1]
+    part += "=" * (-len(part) % 4)
+    return json.loads(base64.urlsafe_b64decode(part))
+
+
+def google_sign_in(timeout: int = 300, cancel: threading.Event = None) -> dict:
+    """Open the browser, wait for Google's redirect, return {'id_token', 'profile'}."""
+    import http.server
+    import secrets
+    import urllib.parse
+
+    verifier = _b64url(os.urandom(48))
+    challenge = _b64url(hashlib.sha256(verifier.encode("ascii")).digest())
+    state = secrets.token_urlsafe(24)
+    result = {}
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            if "state" not in q and "error" not in q:
+                self.send_response(404)
+                self.end_headers()
+                return
+            ok = q.get("state", [""])[0] == state and "code" in q
+            result["code"] = q.get("code", [""])[0] if ok else ""
+            result["error"] = "" if ok else (q.get("error", ["cancelled"])[0])
+            page = SIGNED_IN_PAGE.format(
+                icon="✅" if ok else "⚠️",
+                title="You're signed in" if ok else "Sign-in didn't finish",
+                text=("You can close this tab and go back to Gemini Grammar Fix."
+                      if ok else "Close this tab and try again from the app."))
+            body = page.encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+    server.timeout = 0.5
+    redirect = f"http://127.0.0.1:{server.server_address[1]}"
+    url = "https://accounts.google.com/o/oauth2/v2/auth?" + urllib.parse.urlencode({
+        "client_id": GOOGLE_CLIENT_ID, "redirect_uri": redirect, "response_type": "code",
+        "scope": "openid email profile", "code_challenge": challenge,
+        "code_challenge_method": "S256", "state": state, "prompt": "select_account"})
+    webbrowser.open(url)
+    end = time.time() + timeout
+    try:
+        while "code" not in result and time.time() < end:
+            if cancel is not None and cancel.is_set():
+                raise RuntimeError("Sign-in cancelled.")
+            server.handle_request()
+    finally:
+        server.server_close()
+    if not result.get("code"):
+        raise RuntimeError("Sign-in was cancelled or timed out." if not result.get("error")
+                           else f"Google sign-in failed ({result['error']}).")
+
+    data = urllib.parse.urlencode({
+        "code": result["code"], "client_id": GOOGLE_CLIENT_ID,
+        "client_secret": GOOGLE_CLIENT_SECRET, "redirect_uri": redirect,
+        "grant_type": "authorization_code", "code_verifier": verifier}).encode("ascii")
+    req = urllib.request.Request("https://oauth2.googleapis.com/token", data=data,
+                                 headers={"Content-Type": "application/x-www-form-urlencoded"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            tok = json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"Google refused the sign-in ({e.code}).") from None
+    claims = _jwt_payload(tok["id_token"])
+    if claims.get("aud") != GOOGLE_CLIENT_ID or not claims.get("email"):
+        raise RuntimeError("Google returned an unexpected sign-in.")
+    profile = {"email": claims["email"], "name": claims.get("name") or claims["email"],
+               "picture": claims.get("picture", ""), "sub": claims.get("sub", ""),
+               "signed_in": time.strftime("%Y-%m-%d")}
+    return {"id_token": tok["id_token"], "profile": profile}
+
+
+def register_user(id_token: str) -> bool:
+    """Send the ID token to the developer's endpoint (it verifies it with Google)."""
+    if not USERS_ENDPOINT:
+        return True
+    body = json.dumps({"id_token": id_token}).encode("utf-8")
+    req = urllib.request.Request(USERS_ENDPOINT, data=body, method="POST",
+                                 headers={"Content-Type": "text/plain;charset=utf-8"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        reply = json.loads(r.read().decode("utf-8") or "{}")
+    return bool(reply.get("ok"))
+
+
+class SignInGate(ctk.CTkFrame):
+    """Full-window sign-in screen shown until the person signs in with Google."""
+
+    def __init__(self, app):
+        super().__init__(app.root, fg_color=BG, corner_radius=0)
+        self.app = app
+        self.cancel = threading.Event()
+        box = ctk.CTkFrame(self, corner_radius=22, fg_color=CARD, border_width=1,
+                           border_color=CARD_BORDER, width=470)
+        box.place(relx=0.5, rely=0.5, anchor="center")
+        ctk.CTkLabel(box, text="", image=ctk.CTkImage(brand_image(96), size=(64, 64))).pack(
+            pady=(32, 8))
+        ctk.CTkLabel(box, text="Welcome to Gemini Grammar Fix",
+                     font=ctk.CTkFont(FONT, 21, "bold"), text_color=TEXT).pack(padx=40)
+        ctk.CTkLabel(box, text="Sign in with your Google account to start using the app.",
+                     font=ctk.CTkFont(FONT, 13), text_color=MUTED).pack(pady=(6, 20), padx=40)
+        self.btn = ctk.CTkButton(box, text="Sign in with Google", height=46, width=300,
+                                 corner_radius=23, fg_color="white", hover_color="#EEF1F8",
+                                 text_color="#1F2937", border_width=1, border_color="#D6DCEB",
+                                 font=ctk.CTkFont(FONT, 14, "bold"), command=self.start)
+        self.btn.pack()
+        self.status = ctk.CTkLabel(box, text="", font=ctk.CTkFont(FONT, 12), text_color=MUTED,
+                                   wraplength=380)
+        self.status.pack(pady=(10, 0))
+        note = ctk.CTkFrame(box, fg_color=("#F4F7FF", "#141824"), corner_radius=14)
+        note.pack(fill="x", padx=28, pady=(14, 8))
+        ctk.CTkLabel(note, text="What we store: your name, email address and profile photo "
+                     "from Google, and the date you first signed in, so the developer has a "
+                     "list of users.\nThe text you correct is never collected.",
+                     font=ctk.CTkFont(FONT, 12), text_color=MUTED, justify="left",
+                     wraplength=380, anchor="w").pack(padx=14, pady=12, fill="x")
+        if PRIVACY_URL:
+            ctk.CTkButton(box, text="Privacy policy ↗", fg_color="transparent",
+                          text_color=BLUE, hover_color=("#E6EAF4", "#262B3B"), height=28,
+                          font=ctk.CTkFont(FONT, 12),
+                          command=lambda: webbrowser.open(PRIVACY_URL)).pack(pady=(0, 24))
+
+    def start(self):
+        self.btn.configure(state="disabled", text="Waiting for Google…")
+        self.status.configure(text="Finish signing in in the browser window that opened.",
+                              text_color=MUTED)
+        self.cancel.clear()
+
+        def worker():
+            try:
+                res = google_sign_in(cancel=self.cancel)
+                self.app.ui(lambda: self.app.finish_sign_in(res))
+            except Exception as e:
+                log(f"sign-in failed: {e!r}")
+                msg = str(e)[:160]
+                self.app.ui(lambda: (self.status.configure(text="✕ " + msg, text_color=ERR),
+                                     self.btn.configure(state="normal",
+                                                        text="Sign in with Google")))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+
 # ============================================================== main app
 class App:
     def __init__(self, start_hidden: bool):
@@ -1201,8 +1382,17 @@ class App:
                 pass
         self.start_tray()
         self.root.after(30, self.process_ui_queue)
+        self.gate = None
+        self.cfg.setdefault("account", {})
+        self.refresh_account()
+        if self.needs_sign_in():
+            self.show_gate()
+        elif self.cfg["account"].get("pending_token"):
+            self.root.after(3000, self.retry_registration)
 
-        if not get_api_key(self.cfg):
+        if self.gate is not None:
+            pass
+        elif not get_api_key(self.cfg):
             self.show_page("settings")
             self.toast("Paste your free Gemini API key to get started.", "info")
         elif start_hidden and ok:
@@ -1255,6 +1445,10 @@ class App:
         self.theme_sw.pack(anchor="w")
         if self.cfg["theme"] == "dark":
             self.theme_sw.select()
+        self.account_lbl = ctk.CTkLabel(bottom, text="", text_color=TEXT, anchor="w",
+                                        font=ctk.CTkFont(FONT, 12, "bold"), wraplength=170,
+                                        justify="left")
+        self.account_lbl.pack(anchor="w", pady=(10, 0))
         ctk.CTkLabel(bottom, text=f"v{VERSION} · runs in the tray", text_color=MUTED,
                      font=ctk.CTkFont(FONT, 11)).pack(anchor="w", pady=(10, 0))
 
@@ -1367,10 +1561,23 @@ class App:
         ctk.CTkLabel(page, text="Settings", font=ctk.CTkFont(FONT, 24, "bold"),
                      text_color=TEXT).grid(row=0, column=0, sticky="w", pady=(0, 10))
 
+        if SIGN_IN_ENABLED:
+            acc = card(page, "Google account")
+            acc.grid(row=1, column=0, sticky="ew", pady=6)
+            r = ctk.CTkFrame(acc, fg_color="transparent")
+            r.pack(fill="x", padx=18, pady=(6, 16))
+            self.acc_lbl = ctk.CTkLabel(r, text="", font=ctk.CTkFont(FONT, 13),
+                                        text_color=TEXT, anchor="w", justify="left")
+            self.acc_lbl.pack(side="left", fill="x", expand=True)
+            ghost_button(r, "Sign out", self.sign_out, width=100).pack(side="right")
+            row_shift = 1
+        else:
+            row_shift = 0
+
         # API key
         k = card(page, "Gemini API key", "Free from Google AI Studio. Stored securely in "
                                          "Windows Credential Manager.")
-        k.grid(row=1, column=0, sticky="ew", pady=6)
+        k.grid(row=1 + row_shift, column=0, sticky="ew", pady=6)
         r = ctk.CTkFrame(k, fg_color="transparent")
         r.pack(fill="x", padx=18, pady=(10, 4))
         self.key_entry = ctk.CTkEntry(r, show="•", height=38, corner_radius=10,
@@ -1392,7 +1599,7 @@ class App:
         # model + style
         m = card(page, "Model & writing style",
                  "Flash models are fastest. Press ↻ to load every model your key can use.")
-        m.grid(row=2, column=0, sticky="ew", pady=6)
+        m.grid(row=2 + row_shift, column=0, sticky="ew", pady=6)
         r = ctk.CTkFrame(m, fg_color="transparent")
         r.pack(fill="x", padx=18, pady=(10, 6))
         self.model_box = ctk.CTkComboBox(r, values=DEFAULT_MODELS, height=36, corner_radius=10,
@@ -1411,7 +1618,7 @@ class App:
         h = card(page, "Keyboard shortcut",
                  "Works in every app. The shortcut is reserved for this tool, so it won't "
                  "trigger anything in the app you're typing in.")
-        h.grid(row=3, column=0, sticky="ew", pady=6)
+        h.grid(row=3 + row_shift, column=0, sticky="ew", pady=6)
         r = ctk.CTkFrame(h, fg_color="transparent")
         r.pack(fill="x", padx=18, pady=(10, 16))
         self.hotkey_entry = ctk.CTkEntry(r, height=38, corner_radius=10, width=220,
@@ -1426,7 +1633,7 @@ class App:
 
         # behaviour
         b = card(page, "Behaviour")
-        b.grid(row=4, column=0, sticky="ew", pady=6)
+        b.grid(row=4 + row_shift, column=0, sticky="ew", pady=6)
         self.sw = {}
         for key, label in (("startup", "Start automatically with Windows"),
                            ("overlay", "Show floating status bubble near the mouse"),
@@ -1453,7 +1660,7 @@ class App:
         self.delay_val.configure(text=f"{self.delay.get():.1f}s")
 
         save_row = ctk.CTkFrame(page, fg_color="transparent")
-        save_row.grid(row=5, column=0, sticky="ew", pady=(10, 4))
+        save_row.grid(row=5 + row_shift, column=0, sticky="ew", pady=(10, 4))
         accent_button(save_row, "Save settings", self.save, width=170, height=42).pack(
             side="right")
         return page
@@ -1761,6 +1968,10 @@ class App:
     def on_hotkey(self):
         if not self.enabled or self.recording:
             return
+        if self.needs_sign_in():
+            self.bubble("err", "Sign in with Google first")
+            self.ui(self.show_window)
+            return
         if self.busy.locked():
             self.bubble("busy", "Still working…")
             return
@@ -1846,6 +2057,70 @@ class App:
             if self.cfg.get("restore_clipboard", True):
                 time.sleep(float(self.cfg.get("restore_delay", 1.0)))
                 safe_copy(original)
+
+    # ------------------------------------------------------------ account
+    def needs_sign_in(self) -> bool:
+        return SIGN_IN_ENABLED and not self.cfg.get("account", {}).get("email")
+
+    def show_gate(self):
+        if self.gate is None:
+            self.gate = SignInGate(self)
+        self.gate.place(x=0, y=0, relwidth=1, relheight=1)
+        self.gate.lift()
+        self.refresh_account()
+        self.show_window()
+
+    def finish_sign_in(self, res):
+        prof = res["profile"]
+        self.cfg["account"] = dict(prof, pending_token=res["id_token"])
+        save_config(self.cfg)
+        log(f"signed in ({prof['email'].split('@')[-1]} account)")
+        if self.gate is not None:
+            self.gate.place_forget()
+            self.gate.destroy()
+            self.gate = None
+        self.refresh_account()
+        self.toast(f"Signed in as {prof['name']} ✓", "ok")
+        if not get_api_key(self.cfg):
+            self.show_page("settings")
+        self.retry_registration()
+
+    def retry_registration(self):
+        token = self.cfg.get("account", {}).get("pending_token")
+        if not token:
+            return
+
+        def worker():
+            for attempt in range(3):
+                try:
+                    if register_user(token):
+                        self.cfg["account"].pop("pending_token", None)
+                        self.cfg["account"]["registered"] = True
+                        save_config(self.cfg)
+                        log("user registered")
+                        return
+                except Exception as e:
+                    log(f"registration attempt {attempt + 1} failed: {e!r}")
+                time.sleep(3)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def refresh_account(self):
+        acc = self.cfg.get("account", {})
+        if acc.get("email"):
+            self.account_lbl.configure(text=f"● {acc.get('name', '')}")
+            if hasattr(self, "acc_lbl"):
+                self.acc_lbl.configure(text=f"{acc.get('name', '')}\n{acc['email']}")
+        else:
+            self.account_lbl.configure(text="")
+            if hasattr(self, "acc_lbl"):
+                self.acc_lbl.configure(text="Not signed in")
+
+    def sign_out(self):
+        self.cfg.pop("account", None)
+        save_config(self.cfg)
+        log("signed out")
+        self.show_gate()
 
     # ------------------------------------------------------------ updates
     def check_messages(self):

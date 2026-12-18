@@ -4,3 +4,4 @@ dist/
 __pycache__/
 *.spec
 build_config.py
+google_config.txt

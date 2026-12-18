@@ -34,7 +34,17 @@ if old.exists():
              f"Raise VERSION in gemini_grammar_fix.py first.")
 print(f"Publishing v{version} to github.com/{repo}  (mandatory={mandatory})\n")
 
-(ROOT / "build_config.py").write_text(f'UPDATE_REPO = "{repo}"\nMANIFEST_URL = ""\n',
+extra = ""
+gfile = ROOT / "google_config.txt"          # private, never committed (see .gitignore)
+if gfile.exists():
+    for line in gfile.read_text(encoding="utf-8").splitlines():
+        if "=" in line and not line.strip().startswith("#"):
+            k, v = line.split("=", 1)
+            if k.strip() in ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "USERS_ENDPOINT"):
+                extra += f'{k.strip()} = "{v.strip()}"\n'
+else:
+    print("NOTE: google_config.txt not found - this build has no Google sign-in.")
+(ROOT / "build_config.py").write_text(f'UPDATE_REPO = "{repo}"\nMANIFEST_URL = ""\n' + extra,
                                       encoding="utf-8")
 print("[1/3] Building exe...")
 r = subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--onefile",
