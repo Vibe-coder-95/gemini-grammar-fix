@@ -1,0 +1,5 @@
+# Your GitHub repository for downloads and updates: username/repository-name
+GITHUB_REPO=rasakrijas95-prog/gemini-grammar-fix
+
+# yes = users can't skip this update (use only for important fixes)
+MANDATORY=no

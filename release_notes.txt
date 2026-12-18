@@ -1,0 +1,3 @@
+- First public release
+- Fix grammar in any app with Ctrl+Shift+G
+- Automatic updates
