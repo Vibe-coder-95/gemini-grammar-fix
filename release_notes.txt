@@ -1,3 +1,2 @@
-- New About page with developer profile
-- Bubble opacity control in Settings, with a live Preview button
-- Stability improvements
+- Rolled back to the 3.1 version of the app
+- The About page and bubble opacity control from 3.2 are removed

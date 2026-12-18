@@ -4,13 +4,12 @@
 
 Older versions are kept here in case you need to go back. Installed apps update themselves automatically.
 
-## v3.2 - 2026-12-18
+## v3.3 - 2026-12-18
 
-[Download v3.2](https://github.com/rasakrijas95-prog/gemini-grammar-fix/raw/main/download/versions/GeminiGrammarFix_v3.2.exe) · SHA-256: `7b53e2d129f0178d548bba4c4618957fcdef4e95d89e66eb1fa72dbbfbd7e6d5`
+[Download v3.3](https://github.com/rasakrijas95-prog/gemini-grammar-fix/raw/main/download/versions/GeminiGrammarFix_v3.3.exe) · SHA-256: `3768f3624bd19d77fa4e8ce6f7288d054d5965aa3370a4dc9a33536de689b662`
 
-- New About page with developer profile
-- Bubble opacity control in Settings, with a live Preview button
-- Stability improvements
+- Rolled back to the 3.1 version of the app
+- The About page and bubble opacity control from 3.2 are removed
 
 ## v3.1 - 2026-12-18
 

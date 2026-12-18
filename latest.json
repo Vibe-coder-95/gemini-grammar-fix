@@ -1,8 +1,8 @@
 {
-  "version": "3.2",
-  "url": "https://github.com/rasakrijas95-prog/gemini-grammar-fix/raw/main/download/versions/GeminiGrammarFix_v3.2.exe",
-  "sha256": "7b53e2d129f0178d548bba4c4618957fcdef4e95d89e66eb1fa72dbbfbd7e6d5",
-  "notes": "- New About page with developer profile\n- Bubble opacity control in Settings, with a live Preview button\n- Stability improvements",
-  "mandatory": false,
+  "version": "3.3",
+  "url": "https://github.com/rasakrijas95-prog/gemini-grammar-fix/raw/main/download/versions/GeminiGrammarFix_v3.3.exe",
+  "sha256": "3768f3624bd19d77fa4e8ce6f7288d054d5965aa3370a4dc9a33536de689b662",
+  "notes": "- Rolled back to the 3.1 version of the app\n- The About page and bubble opacity control from 3.2 are removed",
+  "mandatory": true,
   "published": "2026-12-18"
 }
