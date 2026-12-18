@@ -13,8 +13,11 @@ Older versions and release notes are in the [Version history](CHANGELOG.md).
 
 1. Run `GeminiGrammarFix.exe`. It installs itself, with Start menu and desktop shortcuts.
    If Windows shows *"Windows protected your PC"*, click **More info → Run anyway**.
-2. Click **Get a free key** and paste your own Gemini API key from Google AI Studio.
+2. **Sign in with Google**, then click **Get a free key** and paste your own Gemini API key from Google AI Studio.
 3. Select text in any app and press **Ctrl + Shift + G**.
+
+## Privacy
+Signing in stores your name, email and profile photo so the developer has a list of users. The text you correct is never collected. See the [privacy policy](https://rasakrijas95-prog.github.io/gemini-grammar-fix/privacy.html).
 
 ## Features
 - Works in every app, and the shortcut doesn't interfere with the app you're typing in

@@ -1,3 +1,3 @@
-Hi! This is free now.
-
-- Messages from the developer now appear as a popup
+- Sign in with your Google account (required from this version)
+- New website and privacy policy: https://rasakrijas95-prog.github.io/gemini-grammar-fix/
+- Your corrected text is never collected

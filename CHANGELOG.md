@@ -4,6 +4,14 @@
 
 Older versions are kept here in case you need to go back. Installed apps update themselves automatically.
 
+## v3.5 - 2026-12-19
+
+[Download v3.5](https://github.com/rasakrijas95-prog/gemini-grammar-fix/raw/main/download/versions/GeminiGrammarFix_v3.5.exe) · SHA-256: `f4b3b8193c94b59715e9b5ea0d4eddaa2bea66c285ca020ccefe3f21b240a67b`
+
+- Sign in with your Google account (required from this version)
+- New website and privacy policy: https://rasakrijas95-prog.github.io/gemini-grammar-fix/
+- Your corrected text is never collected
+
 ## v3.4 - 2026-12-18
 
 [Download v3.4](https://github.com/rasakrijas95-prog/gemini-grammar-fix/raw/main/download/versions/GeminiGrammarFix_v3.4.exe) · SHA-256: `5ca03d7212a8f67d263eedda09edf5fb9d6d80b952721bfba5049ddabd27f2d6`
