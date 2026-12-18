@@ -1,0 +1,8 @@
+{
+  "version": "3.1",
+  "url": "https://github.com/rasakrijas95-prog/gemini-grammar-fix/raw/main/download/GeminiGrammarFix.exe",
+  "sha256": "2975fcadbe0112c526bcd5d1da1c6e294d44e78c8f427b76baaddf15e0dd683e",
+  "notes": "- First public release\n- Fix grammar in any app: select text and press Ctrl+Shift+G\n- Writing styles: Grammar, Professional, Concise, Friendly\n- Automatic updates",
+  "mandatory": false,
+  "published": "2026-12-18"
+}

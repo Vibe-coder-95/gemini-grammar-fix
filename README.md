@@ -7,8 +7,7 @@ with a corrected version from Google Gemini.
 ![Gemini Grammar Fix](screenshot.png)
 
 ## ⬇️ Download
-**[Download the latest version](https://github.com/rasakrijas95-prog/gemini-grammar-fix/releases/latest)**
-→ `GeminiGrammarFix.exe`
+### **[⬇️ Download GeminiGrammarFix.exe](https://github.com/rasakrijas95-prog/gemini-grammar-fix/raw/main/download/GeminiGrammarFix.exe)**
 
 1. Run `GeminiGrammarFix.exe`. It installs itself, with Start menu and desktop shortcuts.
    If Windows shows *"Windows protected your PC"*, click **More info → Run anyway**.
@@ -23,5 +22,4 @@ with a corrected version from Google Gemini.
 - **Automatic updates**: you get a popup whenever a new version is released
 
 ## For the maintainer
-See [PUBLISHING.md](PUBLISHING.md). To ship an update, raise `VERSION` in
-`gemini_grammar_fix.py`, edit `release_notes.txt`, and run `release.bat`.
+See [PUBLISHING.md](PUBLISHING.md).
