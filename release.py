@@ -46,19 +46,37 @@ r = subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean
 if r.returncode:
     fail("PyInstaller failed - see messages above.")
 
-print("[2/3] Writing download/GeminiGrammarFix.exe and latest.json...")
-(ROOT / "download").mkdir(exist_ok=True)
-exe = ROOT / "download" / "GeminiGrammarFix.exe"
+print("[2/3] Writing download/, versions archive, latest.json and CHANGELOG.md...")
+versions_dir = ROOT / "download" / "versions"
+versions_dir.mkdir(parents=True, exist_ok=True)
+exe = ROOT / "download" / "GeminiGrammarFix.exe"                  # always the newest
+archived = versions_dir / f"GeminiGrammarFix_v{version}.exe"      # kept forever
 shutil.copy2(ROOT / "dist" / "GeminiGrammarFix.exe", exe)
+shutil.copy2(exe, archived)
 manifest = {
     "version": version,
-    "url": f"https://github.com/{repo}/raw/main/download/GeminiGrammarFix.exe",
-    "sha256": hashlib.sha256(exe.read_bytes()).hexdigest(),
+    "url": f"https://github.com/{repo}/raw/main/download/versions/{archived.name}",
+    "sha256": hashlib.sha256(archived.read_bytes()).hexdigest(),
     "notes": notes,
     "mandatory": mandatory,
     "published": datetime.date.today().isoformat(),
 }
 old.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+
+hist_file = versions_dir / "versions.json"
+history = json.loads(hist_file.read_text(encoding="utf-8")) if hist_file.exists() else []
+history = [manifest] + [h for h in history if h.get("version") != version]
+hist_file.write_text(json.dumps(history, indent=2), encoding="utf-8")
+lines = ["# Version history", "",
+         f"**Latest:** [Download GeminiGrammarFix.exe](https://github.com/{repo}/raw/main/"
+         f"download/GeminiGrammarFix.exe)", "",
+         "Older versions are kept here in case you need to go back. Installed apps update "
+         "themselves automatically.", ""]
+for h in history:
+    lines += [f"## v{h['version']} - {h['published']}", "",
+              f"[Download v{h['version']}]({h['url']}) · SHA-256: `{h['sha256']}`", ""]
+    lines += h["notes"].splitlines() + [""]
+(ROOT / "CHANGELOG.md").write_text("\n".join(lines), encoding="utf-8")
 
 print("[3/3] Publishing...")
 git = shutil.which("git")
@@ -66,12 +84,14 @@ if not git or not (ROOT / ".git").exists():
     print(f"""
 Git isn't set up here, so upload by hand:
   1. Open https://github.com/{repo}/upload/main/download and upload download\\GeminiGrammarFix.exe
-  2. Open https://github.com/{repo}/upload/main and upload latest.json
+  2. Open https://github.com/{repo}/upload/main/download/versions and upload
+     download\\versions\\{archived.name} and versions.json
+  3. Open https://github.com/{repo}/upload/main and upload latest.json and CHANGELOG.md
      (and gemini_grammar_fix.py / release_notes.txt if you changed them)
-  3. Click "Commit changes" each time.
+  4. Click "Commit changes" each time.
 """)
     sys.exit(0)
-subprocess.run([git, "add", "download/GeminiGrammarFix.exe", "latest.json",
+subprocess.run([git, "add", "download", "latest.json", "CHANGELOG.md",
                 "gemini_grammar_fix.py", "release_notes.txt"], cwd=ROOT, check=True)
 subprocess.run([git, "commit", "-m", f"Release v{version}"], cwd=ROOT, check=True)
 if subprocess.run([git, "push"], cwd=ROOT).returncode:

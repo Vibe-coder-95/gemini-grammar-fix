@@ -9,6 +9,8 @@ with a corrected version from Google Gemini.
 ## ⬇️ Download
 ### **[⬇️ Download GeminiGrammarFix.exe](https://github.com/rasakrijas95-prog/gemini-grammar-fix/raw/main/download/GeminiGrammarFix.exe)**
 
+Older versions and release notes are in the [Version history](CHANGELOG.md).
+
 1. Run `GeminiGrammarFix.exe`. It installs itself, with Start menu and desktop shortcuts.
    If Windows shows *"Windows protected your PC"*, click **More info → Run anyway**.
 2. Click **Get a free key** and paste your own Gemini API key from Google AI Studio.

@@ -6,7 +6,10 @@ https://github.com/rasakrijas95-prog/gemini-grammar-fix/raw/main/download/Gemini
 **Project page:** https://github.com/rasakrijas95-prog/gemini-grammar-fix
 
 ## How updates reach users
-- `download/GeminiGrammarFix.exe` is the current app.
+- `download/GeminiGrammarFix.exe` is always the current app (the share link).
+- `download/versions/` keeps every released version as `GeminiGrammarFix_vX.Y.exe`,
+  plus `versions.json`. [CHANGELOG.md](CHANGELOG.md) lists them all with download links.
+  Files are never deleted, so users can go back to an older version if needed.
 - `latest.json` holds the newest version number, its download link, a SHA-256
   checksum and the "What's new" text.
 - Every installed copy reads `latest.json` when it starts and every 6 hours after that.
@@ -31,7 +34,8 @@ Each update:
 2. Write the changes in `release_notes.txt`. This text appears in the users' popup.
 3. Optional: set `MANDATORY=yes` in `publish_config.txt` for critical fixes.
    Users then can't skip the update.
-4. Double-click **release.bat**. It builds the exe, writes `latest.json`, commits and pushes.
+4. Double-click **release.bat**. It builds the exe, archives it in `download/versions/`,
+   updates `latest.json` and `CHANGELOG.md`, then commits and pushes.
 
 ## Good to know
 - Each user enters their own free Gemini key. Never put your key in the code.
