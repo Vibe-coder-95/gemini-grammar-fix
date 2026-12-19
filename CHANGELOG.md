@@ -4,6 +4,16 @@
 
 Older versions are kept here in case you need to go back. Installed apps update themselves automatically.
 
+## v3.6 - 2026-12-19
+
+[Download v3.6](https://github.com/rasakrijas95-prog/gemini-grammar-fix/raw/main/download/versions/GeminiGrammarFix_v3.6.exe) · SHA-256: `9b5fa8618ed4a184fb01157de3dd7dc05722eb29ecb40556dcd326acd3049439`
+
+- Brand-new colourful, animated design
+- Fixed: 'Start with Windows' now works, even if it was switched off in Task Manager
+- Fixed: sign-in no longer gets stuck on 'Waiting for Google'
+- Updates are now checked automatically every 30 minutes
+- Removed the download page button
+
 ## v3.5 - 2026-12-19
 
 [Download v3.5](https://github.com/rasakrijas95-prog/gemini-grammar-fix/raw/main/download/versions/GeminiGrammarFix_v3.5.exe) · SHA-256: `f4b3b8193c94b59715e9b5ea0d4eddaa2bea66c285ca020ccefe3f21b240a67b`

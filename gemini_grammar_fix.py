@@ -35,7 +35,7 @@ except Exception:
 # ============================================================== constants
 APP_NAME = "GeminiGrammarFix"
 APP_TITLE = "Gemini Grammar Fix"
-VERSION = "3.5"
+VERSION = "3.6"
 CONFIG_DIR = Path(os.getenv("APPDATA", str(Path.home()))) / APP_NAME
 CONFIG_FILE = CONFIG_DIR / "config.json"
 LOG_FILE = CONFIG_DIR / "log.txt"
@@ -173,6 +173,22 @@ def set_startup(enabled: bool) -> None:
                 winreg.DeleteValue(k, APP_NAME)
             except FileNotFoundError:
                 pass
+    # Windows also keeps an on/off flag per startup app (Task Manager > Startup apps).
+    # If it was ever switched off there, the Run entry alone is ignored - so set it too.
+    approved = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
+    try:
+        with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, approved, 0,
+                                winreg.KEY_SET_VALUE) as k2:
+            if enabled:
+                winreg.SetValueEx(k2, APP_NAME, 0, winreg.REG_BINARY, b"\x02" + b"\x00" * 11)
+            else:
+                try:
+                    winreg.DeleteValue(k2, APP_NAME)
+                except FileNotFoundError:
+                    pass
+    except OSError as e:
+        log(f"startup-approved flag not set: {e!r}")
+    log(f"start with Windows: {'on' if enabled else 'off'}")
 
 
 def remove_old_versions_from_startup() -> None:
@@ -882,7 +898,7 @@ except Exception:
 RELEASES_PAGE = f"https://github.com/{UPDATE_REPO}" if UPDATE_REPO else ""
 INSTALL_DIR = Path(os.getenv("LOCALAPPDATA", str(Path.home()))) / "Programs" / APP_NAME
 INSTALLED_EXE = INSTALL_DIR / f"{APP_NAME}.exe"
-CHECK_EVERY_MS = 6 * 60 * 60 * 1000        # every 6 hours while running
+CHECK_EVERY_MS = 30 * 60 * 1000             # every 30 minutes while running
 FROZEN = getattr(sys, "frozen", False)
 NO_WINDOW = 0x08000000
 DETACHED = 0x00000008
@@ -977,6 +993,9 @@ def handle_command_line() -> None:
     args = sys.argv
     if len(args) > 1:
         log(f"launched with: {' '.join(args[1:])}")
+    if "--tray" in args and "--no-delay" not in args:
+        time.sleep(8)          # at Windows sign-in, wait for the taskbar / tray to be ready
+
     if "--wait-pid" in args:
         try:
             wait_for_pid(int(args[args.index("--wait-pid") + 1]))
@@ -1040,7 +1059,7 @@ class UpdateDialog(ctk.CTkToplevel):
         mandatory = bool(manifest.get("mandatory"))
         self.protocol("WM_DELETE_WINDOW", self.later if not mandatory else lambda: None)
 
-        banner = GradientBanner(self, 96, "Update available",
+        banner = AnimatedBanner(self, 96, "Update available 🎉",
                                 f"Version {manifest['version']}  ·  you have {VERSION}", "")
         banner.pack(fill="x")
         ctk.CTkLabel(self, text="What's new", font=ctk.CTkFont(FONT, 14, "bold"),
@@ -1123,7 +1142,7 @@ class MessageDialog(ctk.CTkToplevel):
             self.after(250, lambda: self.iconbitmap(resource_path("app.ico")))
         except Exception:
             pass
-        GradientBanner(self, 96, msg.get("title") or "Message", f"From the developer of "
+        AnimatedBanner(self, 96, msg.get("title") or "Message", f"From the developer of "
                        f"{APP_TITLE}", "").pack(fill="x")
         ctk.CTkLabel(self, text=msg.get("message", ""), font=ctk.CTkFont(FONT, 17, "bold"),
                      text_color=TEXT, wraplength=390, justify="left", anchor="w").pack(
@@ -1235,7 +1254,12 @@ def google_sign_in(timeout: int = 300, cancel: threading.Event = None) -> dict:
         def log_message(self, *args):
             pass
 
-    server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+    Handler.timeout = 5        # never wait forever on a silent connection
+
+    class Server(http.server.ThreadingHTTPServer):
+        daemon_threads = True
+
+    server = Server(("127.0.0.1", 0), Handler)
     server.timeout = 0.5
     redirect = f"http://127.0.0.1:{server.server_address[1]}"
     url = "https://accounts.google.com/o/oauth2/v2/auth?" + urllib.parse.urlencode({
@@ -1293,10 +1317,13 @@ class SignInGate(ctk.CTkFrame):
     def __init__(self, app):
         super().__init__(app.root, fg_color=BG, corner_radius=0)
         self.app = app
+        self.bg = BlobBackground(self)
+        self.bg.place(x=0, y=0, relwidth=1, relheight=1)
         self.cancel = threading.Event()
-        box = ctk.CTkFrame(self, corner_radius=22, fg_color=CARD, border_width=1,
+        box = ctk.CTkFrame(self, corner_radius=0, fg_color=CARD, border_width=1,
                            border_color=CARD_BORDER, width=470)
         box.place(relx=0.5, rely=0.5, anchor="center")
+        AnimatedBanner(box, 6, "", "", "").pack(fill="x")
         ctk.CTkLabel(box, text="", image=ctk.CTkImage(brand_image(96), size=(64, 64))).pack(
             pady=(32, 8))
         ctk.CTkLabel(box, text="Welcome to Gemini Grammar Fix",
@@ -1317,7 +1344,7 @@ class SignInGate(ctk.CTkFrame):
                      "from Google, and the date you first signed in, so the developer has a "
                      "list of users.\nThe text you correct is never collected.",
                      font=ctk.CTkFont(FONT, 12), text_color=MUTED, justify="left",
-                     wraplength=380, anchor="w").pack(padx=14, pady=12, fill="x")
+                     wraplength=350, anchor="w").pack(padx=14, pady=12, fill="x")
         if PRIVACY_URL:
             ctk.CTkButton(box, text="Privacy policy ↗", fg_color="transparent",
                           text_color=BLUE, hover_color=("#E6EAF4", "#262B3B"), height=28,
@@ -1344,6 +1371,172 @@ class SignInGate(ctk.CTkFrame):
         threading.Thread(target=worker, daemon=True).start()
 
 
+# ============================================================== animation
+from PIL import ImageTk  # noqa: E402
+
+RAINBOW = ["#4C8DF6", "#7C6CF6", "#B65CF0", "#E25C9C", "#F2994A", "#22C1A6", "#4C8DF6"]
+NAV_COLORS = {"home": "#4C8DF6", "settings": "#9B72F5", "history": "#F2994A",
+              "help": "#22C1A6"}
+
+
+def _hex(c):
+    return tuple(int(c[i:i + 2], 16) for i in (1, 3, 5))
+
+
+def gradient_strip(width: int, height: int, colors=RAINBOW) -> Image.Image:
+    """Seamless horizontal gradient (first colour == last), with a soft diagonal shade."""
+    stops = [_hex(c) for c in colors]
+    row = Image.new("RGB", (width, 1))
+    px = row.load()
+    n = len(stops) - 1
+    for x in range(width):
+        t = x / width * n
+        i = min(int(t), n - 1)
+        k = t - i
+        a, b = stops[i], stops[i + 1]
+        px[x, 0] = tuple(int(a[j] + (b[j] - a[j]) * k) for j in range(3))
+    img = row.resize((width, height))
+    shade = Image.linear_gradient("L").resize((width, height)).point(lambda v: v // 4)
+    dark = Image.new("RGB", (width, height), (10, 12, 28))
+    return Image.composite(dark, img, shade)
+
+
+class AnimatedBanner(tk.Canvas):
+    """Flowing rainbow gradient with drifting sparkles, title, subtitle and hotkey chip."""
+    FPS_MS = 50
+
+    def __init__(self, master, height, title, subtitle, chip_text):
+        super().__init__(master, height=height, highlightthickness=0, bd=0, bg="#4C8DF6")
+        self.title, self.subtitle, self.chip_text = title, subtitle, chip_text
+        self.h = height
+        self.w = 0
+        self.offset = 0
+        self.strip = None
+        self.photo = None
+        self.img_id = None
+        self.sparks = []
+        self.bind("<Configure>", self._resize)
+        self.after(200, self._tick)
+
+    def set_chip(self, text):
+        self.chip_text = text
+        self._draw_static()
+
+    def redraw(self):
+        self._draw_static()
+
+    def _resize(self, event):
+        if event.width < 20 or event.width == self.w:
+            return
+        self.w = event.width
+        loop = self.w * 2
+        self.strip = gradient_strip(loop, self.h)
+        self.strip_wide = Image.new("RGB", (loop + self.w, self.h))
+        self.strip_wide.paste(self.strip, (0, 0))
+        self.strip_wide.paste(self.strip.crop((0, 0, self.w, self.h)), (loop, 0))
+        self.loop = loop
+        self.delete("all")
+        self.photo = ImageTk.PhotoImage(self.strip_wide.crop((0, 0, self.w, self.h)))
+        self.img_id = self.create_image(0, 0, image=self.photo, anchor="nw")
+        rnd = __import__("random").Random(7)
+        self.sparks = []
+        for _ in range(14 if self.h >= 40 else 0):
+            x, y = rnd.uniform(0, self.w), rnd.uniform(0, self.h)
+            size = rnd.choice((7, 9, 11, 14))
+            speed = rnd.uniform(0.25, 0.8)
+            item = self.create_text(x, y, text="✦", fill="white",
+                                    font=(FONT, size), tags="spark")
+            self.sparks.append([item, x, y, speed, rnd.uniform(0, 6.28)])
+        self._draw_static()
+
+    def _draw_static(self):
+        self.delete("static")
+        if not self.w:
+            return
+        self.create_text(28, 36, text=self.title, anchor="w", fill="white",
+                         font=(FONT, 22, "bold"), tags="static")
+        self.create_text(28, 68, text=self.subtitle, anchor="w", fill="#F3F4FF",
+                         font=(FONT, 11), tags="static")
+        if self.chip_text:
+            x1, y1, ch = 28, self.h - 50, 34
+            tid = self.create_text(0, -100, text="⌨  " + self.chip_text,
+                                   font=(FONT, 11, "bold"))
+            bx = self.bbox(tid)
+            self.delete(tid)
+            x2, r = x1 + (bx[2] - bx[0] if bx else 160) + 30, ch / 2
+            pts = [x1 + r, y1, x2 - r, y1, x2, y1, x2, y1 + r, x2, y1 + ch - r, x2, y1 + ch,
+                   x2 - r, y1 + ch, x1 + r, y1 + ch, x1, y1 + ch, x1, y1 + ch - r,
+                   x1, y1 + r, x1, y1]
+            self.create_polygon(pts, smooth=True, fill="white", outline="", tags="static")
+            self.create_text(x1 + 15, y1 + ch / 2, text="⌨  " + self.chip_text, anchor="w",
+                             fill="#3B3FD8", font=(FONT, 11, "bold"), tags="static")
+        self.tag_raise("static")
+
+    def _tick(self):
+        try:
+            if self.w and self.winfo_viewable():
+                self.offset = (self.offset + 2) % self.loop
+                self.photo = ImageTk.PhotoImage(
+                    self.strip_wide.crop((self.offset, 0, self.offset + self.w, self.h)))
+                self.itemconfigure(self.img_id, image=self.photo)
+                import math
+                for s in self.sparks:
+                    s[2] -= s[3]
+                    s[4] += 0.06
+                    if s[2] < -10:
+                        s[2] = self.h + 10
+                    self.coords(s[0], s[1] + math.sin(s[4]) * 6, s[2])
+                    self.itemconfigure(s[0], fill="white" if math.sin(s[4] * 1.7) > -0.3
+                                       else "#DCD6FF")
+                self.tag_raise("static")
+        except tk.TclError:
+            return
+        self.after(self.FPS_MS, self._tick)
+
+
+class BlobBackground(tk.Canvas):
+    """Slow-moving coloured glow blobs behind the sign-in card."""
+
+    def __init__(self, master):
+        dark = ctk.get_appearance_mode() == "Dark"
+        super().__init__(master, highlightthickness=0, bd=0,
+                         bg="#0F1117" if dark else "#EEF1F8")
+        palette = (["#172045", "#221A44", "#2C1730", "#12292E"] if dark else
+                   ["#DCE7FF", "#E9E0FF", "#FFE0EC", "#DDF5EF"])
+        rnd = __import__("random").Random(3)
+        self.blobs = []
+        for i in range(7):
+            r = rnd.randint(120, 230)
+            item = self.create_oval(0, 0, 1, 1, fill=palette[i % 4], outline="")
+            self.blobs.append([item, rnd.random(), rnd.random(), r,
+                               rnd.uniform(-0.0012, 0.0012), rnd.uniform(-0.0012, 0.0012)])
+        self.after(100, self._tick)
+
+    def _tick(self):
+        try:
+            w, h = self.winfo_width(), self.winfo_height()
+            if w > 10 and self.winfo_viewable():
+                for b in self.blobs:
+                    b[1] += b[4]
+                    b[2] += b[5]
+                    if not -0.1 < b[1] < 1.1:
+                        b[4] = -b[4]
+                    if not -0.1 < b[2] < 1.1:
+                        b[5] = -b[5]
+                    x, y, r = b[1] * w, b[2] * h, b[3]
+                    self.coords(b[0], x - r, y - r, x + r, y + r)
+        except tk.TclError:
+            return
+        self.after(60, self._tick)
+
+
+def accent_strip(master, color):
+    """Thin coloured bar at the top of a stat card."""
+    bar = ctk.CTkFrame(master, height=5, corner_radius=3, fg_color=color)
+    bar.pack(fill="x", padx=16, pady=(12, 0))
+    return bar
+
+
 # ============================================================== main app
 class App:
     def __init__(self, start_hidden: bool):
@@ -1355,6 +1548,7 @@ class App:
         self.history = []          # kept in memory only
         self.fixed_count = 0
         self.hotkey = GlobalHotkey(self.on_hotkey)
+        self.last_update_check = time.time()     # the first automatic check runs at 8 s
         remove_old_versions_from_startup()
 
         ctk.set_appearance_mode(self.cfg["theme"])
@@ -1382,6 +1576,7 @@ class App:
                 pass
         self.start_tray()
         self.root.after(30, self.process_ui_queue)
+        self.root.after(800, self.pulse_status)
         self.gate = None
         self.cfg.setdefault("account", {})
         self.refresh_account()
@@ -1398,6 +1593,11 @@ class App:
         elif start_hidden and ok:
             self.root.withdraw()
         log(f"started v{VERSION}, model {self.cfg['model']}, exe {sys.executable}")
+        if start_hidden and self.gate is None:
+            hk = pretty_hotkey(self.cfg["hotkey"])
+            self.root.after(2500, lambda: self.overlay.show("info", f"Running · {hk}"))
+            self.root.after(3000, lambda: self.notify(
+                f"Gemini Grammar Fix is running. Select text and press {hk}."))
         if "--updated" in sys.argv:
             self.root.after(1500, lambda: self.overlay.show("ok", f"Updated to v{VERSION} ✓"))
             self.toast(f"Updated to version {VERSION} ✓", "ok")
@@ -1430,9 +1630,10 @@ class App:
         self.nav = {}
         for key, label in (("home", "⌂   Home"), ("settings", "⚙   Settings"),
                            ("history", "☰   History"), ("help", "?   Help")):
-            b = ctk.CTkButton(side, text=label, anchor="w", height=42, corner_radius=12,
-                              font=ctk.CTkFont(FONT, 14), fg_color="transparent",
+            b = ctk.CTkButton(side, text=label, anchor="w", height=44, corner_radius=14,
+                              font=ctk.CTkFont(FONT, 14, "bold"), fg_color="transparent",
                               text_color=TEXT, hover_color=("#D5DCEE", "#222838"),
+                              border_width=0, border_color=NAV_COLORS[key],
                               command=lambda k=key: self.show_page(k))
             b.pack(fill="x", padx=14, pady=3)
             self.nav[key] = b
@@ -1472,9 +1673,10 @@ class App:
     def show_page(self, name):
         for k, p in self.pages.items():
             p.grid_forget()
-            self.nav[k].configure(fg_color="transparent", text_color=TEXT)
+            self.nav[k].configure(fg_color="transparent", text_color=TEXT, border_width=0)
         self.pages[name].grid(row=0, column=0, sticky="nsew")
-        self.nav[name].configure(fg_color=BLUE, text_color="white")
+        self.nav[name].configure(fg_color=NAV_COLORS[name], text_color="white",
+                                 hover_color=NAV_COLORS[name])
         if name == "history":
             self.refresh_history()
 
@@ -1483,7 +1685,7 @@ class App:
         page = ctk.CTkFrame(self.content, fg_color="transparent")
         page.grid_columnconfigure((0, 1, 2), weight=1, uniform="stats")
 
-        self.banner = GradientBanner(page, 150, "Fix grammar anywhere",
+        self.banner = AnimatedBanner(page, 150, "Fix grammar anywhere",
                                      "Select text in any app, press your shortcut - "
                                      "Gemini fixes it in place.",
                                      pretty_hotkey(self.cfg["hotkey"]))
@@ -1492,8 +1694,9 @@ class App:
         # stat cards
         s1 = card(page)
         s1.grid(row=1, column=0, sticky="nsew", padx=(0, 7))
+        accent_strip(s1, "#22C55E")
         ctk.CTkLabel(s1, text="STATUS", font=ctk.CTkFont(FONT, 11, "bold"),
-                     text_color=MUTED).pack(anchor="w", padx=16, pady=(12, 0))
+                     text_color=MUTED).pack(anchor="w", padx=16, pady=(8, 0))
         self.status_lbl = ctk.CTkLabel(s1, text="● Active", font=ctk.CTkFont(FONT, 17, "bold"),
                                        text_color=OK)
         self.status_lbl.pack(anchor="w", padx=16)
@@ -1505,8 +1708,9 @@ class App:
 
         s2 = card(page)
         s2.grid(row=1, column=1, sticky="nsew", padx=7)
+        accent_strip(s2, "#9B72F5")
         ctk.CTkLabel(s2, text="MODEL", font=ctk.CTkFont(FONT, 11, "bold"),
-                     text_color=MUTED).pack(anchor="w", padx=16, pady=(12, 0))
+                     text_color=MUTED).pack(anchor="w", padx=16, pady=(8, 0))
         self.model_lbl = ctk.CTkLabel(s2, text=self.cfg["model"],
                                       font=ctk.CTkFont(FONT, 15, "bold"), text_color=TEXT)
         self.model_lbl.pack(anchor="w", padx=16)
@@ -1516,10 +1720,11 @@ class App:
 
         s3 = card(page)
         s3.grid(row=1, column=2, sticky="nsew", padx=(7, 0))
+        accent_strip(s3, "#F2994A")
         ctk.CTkLabel(s3, text="FIXED THIS SESSION", font=ctk.CTkFont(FONT, 11, "bold"),
-                     text_color=MUTED).pack(anchor="w", padx=16, pady=(12, 0))
+                     text_color=MUTED).pack(anchor="w", padx=16, pady=(8, 0))
         self.count_lbl = ctk.CTkLabel(s3, text="0", font=ctk.CTkFont(FONT, 26, "bold"),
-                                      text_color=PURPLE)
+                                      text_color="#F2994A")
         self.count_lbl.pack(anchor="w", padx=16)
         self.hk_state_lbl = ctk.CTkLabel(s3, text="", font=ctk.CTkFont(FONT, 12),
                                          text_color=MUTED)
@@ -1739,16 +1944,17 @@ class App:
                          justify="left", anchor="w", wraplength=580).pack(
                 fill="x", padx=18, pady=(4, 14))
         v = card(page, f"Version {VERSION}",
-                 "Updates install automatically when you click 'Update now' in the popup.")
+                 "The app checks for updates by itself when it starts, every 30 minutes, "
+                 "and whenever you open this window.")
         v.grid(row=len(items) + 1, column=0, sticky="ew", pady=5)
         r = ctk.CTkFrame(v, fg_color="transparent")
         r.pack(fill="x", padx=18, pady=(10, 16))
-        accent_button(r, "Check for updates", lambda: self.check_updates(manual=True),
-                      width=170).pack(side="left")
+        self.upd_lbl = ctk.CTkLabel(v, text="Automatic updates: on", text_color=OK,
+                                    font=ctk.CTkFont(FONT, 12, "bold"), anchor="w")
+        self.upd_lbl.pack(fill="x", padx=18, pady=(6, 0))
+        accent_button(r, "Check now", lambda: self.check_updates(manual=True),
+                      width=130).pack(side="left")
         ghost_button(r, "Open log file", self.open_log, width=130).pack(side="left", padx=10)
-        if RELEASES_PAGE:
-            ghost_button(r, "Download page ↗", lambda: webbrowser.open(RELEASES_PAGE),
-                         width=150).pack(side="left")
         ctk.CTkButton(r, text="Uninstall", fg_color="transparent", text_color=ERR,
                       hover_color=("#FDE8E8", "#3A1F24"), width=100, height=36,
                       corner_radius=12, command=self.confirm_uninstall).pack(side="right")
@@ -1758,6 +1964,26 @@ class App:
     def toast(self, text, state="info"):
         color = {"ok": OK, "err": ERR, "info": MUTED, "busy": BLUE}.get(state, MUTED)
         self.statusbar.configure(text=text, text_color=color)
+
+    def pulse_status(self, step=0):
+        """Gently pulse the status dot while the shortcut is active."""
+        try:
+            if self.enabled and self.hotkey.active and self.root.winfo_viewable():
+                shades = ("#22C55E", "#4ADE80", "#86EFAC", "#4ADE80")
+                self.status_lbl.configure(text_color=shades[step % 4])
+        except Exception:
+            pass
+        self.root.after(450, lambda: self.pulse_status(step + 1))
+
+    def animate_count(self, target, current=None):
+        current = int(self.count_lbl.cget("text") or 0) if current is None else current
+        if current < target:
+            current += 1
+            self.count_lbl.configure(text=str(current),
+                                     font=ctk.CTkFont(FONT, 30, "bold"))
+            self.root.after(60, lambda: self.animate_count(target, current))
+        else:
+            self.count_lbl.configure(text=str(target), font=ctk.CTkFont(FONT, 26, "bold"))
 
     def toggle_theme(self):
         mode = "dark" if self.theme_sw.get() else "light"
@@ -2053,7 +2279,7 @@ class App:
             self.history.append({"time": time.strftime("%H:%M"), "app": title,
                                  "before": selected.strip(), "after": fixed.strip()})
             del self.history[:-50]
-            self.ui(lambda: self.count_lbl.configure(text=str(self.fixed_count)))
+            self.ui(lambda: self.animate_count(self.fixed_count))
             if self.cfg.get("restore_clipboard", True):
                 time.sleep(float(self.cfg.get("restore_delay", 1.0)))
                 safe_copy(original)
@@ -2083,7 +2309,9 @@ class App:
         self.toast(f"Signed in as {prof['name']} ✓", "ok")
         if not get_api_key(self.cfg):
             self.show_page("settings")
+        self.show_window()
         self.retry_registration()
+        self.root.after(2500, self.check_messages)
 
     def retry_registration(self):
         token = self.cfg.get("account", {}).get("pending_token")
@@ -2134,6 +2362,8 @@ class App:
                 log(f"message check failed: {e!r}")
                 return
             mid = str(m.get("id", "")).strip()
+            if self.needs_sign_in():
+                return                      # shown after sign-in instead
             seen = self.cfg.setdefault("seen_messages", [])
             if not (m.get("active") and mid and m.get("message")) or mid in seen:
                 return
@@ -2155,6 +2385,12 @@ class App:
         self.root.after(CHECK_EVERY_MS, self.auto_check_updates)
 
     def check_updates(self, manual=False):
+        self.last_update_check = time.time()
+        try:
+            self.upd_lbl.configure(text="Automatic updates: on  ·  last checked "
+                                        + time.strftime("%H:%M"))
+        except Exception:
+            pass
         if not MANIFEST_URL:
             if manual:
                 self.toast("Updates aren't set up in this build.", "err")
@@ -2276,6 +2512,8 @@ class App:
         self.root.deiconify()
         self.root.lift()
         self.root.focus_force()
+        if MANIFEST_URL and time.time() - getattr(self, "last_update_check", 0) > 600:
+            self.root.after(1500, lambda: self.check_updates(manual=False))
 
     def hide_window(self):
         self.root.withdraw()
