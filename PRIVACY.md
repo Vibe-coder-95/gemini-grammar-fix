@@ -2,8 +2,7 @@
 
 *Last updated: 18 December 2026*
 
-Gemini Grammar Fix is a free Windows app developed by Mohamed Rijas
-(contact: rasakrijas95@gmail.com).
+Gemini Grammar Fix is a free Windows app.
 
 ## What we collect
 When you sign in with Google, the app receives and stores, in a private Google Sheet
@@ -32,7 +31,7 @@ Your data is not sold, rented or shared with anyone. It's stored only in the dev
 Google account.
 
 ## Deleting your data
-Email **rasakrijas95@gmail.com** from the address you signed in with and ask for your
+Email  from the address you signed in with and ask for your
 data to be deleted. It will be removed within 30 days. You can also sign out in the app
 (Settings → Google account → Sign out) and uninstall it (Help → Uninstall).
 
