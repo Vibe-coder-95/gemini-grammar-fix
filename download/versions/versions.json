@@ -1,5 +1,13 @@
 [
   {
+    "version": "3.8",
+    "url": "https://github.com/Vibe-coder-95/gemini-grammar-fix/raw/main/download/versions/GeminiGrammarFix_v3.8.exe",
+    "sha256": "2354676c58411e5f9abce3653839d84f2322dd0bd543c41c457957acce9dfd87",
+    "notes": "- New \"GitHub page\" button in Help and in the tray menu: opens the project page, where you can download the app, star it or report a problem\n- New neutral sample text in the Try-it box on the Home page",
+    "mandatory": false,
+    "published": "2026-12-19"
+  },
+  {
     "version": "3.7",
     "url": "https://github.com/Vibe-coder-95/gemini-grammar-fix/raw/main/download/versions/GeminiGrammarFix_v3.7.exe",
     "sha256": "6e2484e1803c2d6be1072068e19807cb656c48ddb74cfcdb6d5f9c5f4c3bd54f",

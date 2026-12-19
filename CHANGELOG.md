@@ -4,6 +4,13 @@
 
 Older versions are kept here in case you need to go back. Installed apps update themselves automatically.
 
+## v3.8 - 2026-12-19
+
+[Download v3.8](https://github.com/Vibe-coder-95/gemini-grammar-fix/raw/main/download/versions/GeminiGrammarFix_v3.8.exe) · SHA-256: `2354676c58411e5f9abce3653839d84f2322dd0bd543c41c457957acce9dfd87`
+
+- New "GitHub page" button in Help and in the tray menu: opens the project page, where you can download the app, star it or report a problem
+- New neutral sample text in the Try-it box on the Home page
+
 ## v3.7 - 2026-12-19
 
 [Download v3.7](https://github.com/Vibe-coder-95/gemini-grammar-fix/raw/main/download/versions/GeminiGrammarFix_v3.7.exe) · SHA-256: `6e2484e1803c2d6be1072068e19807cb656c48ddb74cfcdb6d5f9c5f4c3bd54f`
