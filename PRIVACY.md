@@ -1,6 +1,6 @@
 # Privacy policy - Gemini Grammar Fix
 
-*Last updated: 18 December 2026*
+*Last updated: 19 December 2026*
 
 Gemini Grammar Fix is a free Windows app.
 
@@ -34,8 +34,9 @@ Your data is not sold, rented or shared with anyone. It's stored only in the dev
 Google account.
 
 ## Deleting your data
-Email  from the address you signed in with and ask for your
-data to be deleted. It will be removed within 30 days. You can also sign out in the app
+To have your data deleted, open a request on the project's [GitHub issues page](https://github.com/Vibe-coder-95/gemini-grammar-fix/issues)
+titled "Delete my data" with the name on your Google account. Please don't post your email
+address there. Your data will be removed within 30 days. You can also sign out in the app
 (Settings → Google account → Sign out) and uninstall it (Help → Uninstall).
 
 ## Google
