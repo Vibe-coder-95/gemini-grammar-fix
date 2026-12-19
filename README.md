@@ -15,7 +15,7 @@ It works in Outlook, Word, Excel, Teams, Chrome, Edge, WhatsApp Desktop, Notepad
 <a href="CHANGELOG.md">Version history</a> ·
 <a href="https://vibe-coder-95.github.io/gemini-grammar-fix/privacy.html">Privacy policy</a>
 
-![Version](https://img.shields.io/badge/version-3.9-9B72F5?style=flat-square)
+![Version](https://img.shields.io/badge/version-4.0-9B72F5?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6?style=flat-square&logo=windows)
 ![AI](https://img.shields.io/badge/AI-Google%20Gemini-4C8DF6?style=flat-square&logo=googlegemini&logoColor=white)
 ![Price](https://img.shields.io/badge/price-free-22C55E?style=flat-square)
@@ -63,21 +63,29 @@ You never switch windows, copy and paste into a website, or install a browser ex
 
 | | Feature | What it does |
 |---|---|---|
+| ⌨️ | **Fix shortcut** | `Ctrl + Shift + G`: corrects the selected text in any app, even when the window is closed. |
+| 🌐 | **Translate shortcut** | `Ctrl + Shift + T`: translates the selection into your chosen language (Arabic, Hindi, Tamil, Sinhala, Urdu, French and more) and pastes it in place. |
+| 🧭 | **Quick menu** | `Ctrl + Shift + Space`: a small menu at the mouse to fix, change the style, translate, write a reply or insert a snippet. Press a number key or click. |
+| 🎨 | **Writing styles + your own** | Grammar, Professional, Concise and Friendly, plus custom styles you write yourself, e.g. *"formal business English with British spelling"*. |
+| 👀 | **Preview before replacing** | Optional: see before and after side by side, with changes highlighted in red and green, then **Replace** or **Keep original**. |
+| 💬 | **Write a reply** | Select a message you received and get a polite, ready-to-send reply. |
+| 🎓 | **Explain my mistakes** | Click **Why?** on any fix in History and Gemini explains each correction in simple words. |
+| 📖 | **Personal dictionary** | Names, company terms and abbreviations Gemini must never change. |
+| 📋 | **Text snippets** | Save phrases like `;thx` or `;addr`. Select the code and press the Fix shortcut, or pick it from the Quick menu. |
+| 📊 | **Statistics** | Total fixes, words written, a 14-day chart and your most common mistakes. Kept on your PC. |
+| 🕘 | **History** | Before/after for every fix. Optionally kept after closing the app (last 100). |
+| 🔑 | **Backup API key** | If your main key hits its free limit, the app switches to a second key by itself. |
+| 📶 | **Offline notice** | A clear "You're offline" message instead of a confusing error. |
+| 🔊 | **Success sound** | A soft chime when text is fixed, with an on/off switch. |
+| 🌗 | **Light, Dark or Auto theme** | Auto follows your Windows theme. |
+| 🌍 | **App in English or Arabic** | Switch the window language in Settings. |
 | 📣 | **Instant messages** | News from the developer pops up on every running copy within about a second. |
-| 🌈 | **Animated splash screen** | A colourful, animated welcome screen while the app starts. |
-| ⌨️ | **One global shortcut** | `Ctrl + Shift + G` by default. Record any other shortcut in Settings. Works in every app, even when Gemini Grammar Fix is minimised. |
-| ✍️ | **Fix in place** | Replaces the selected text directly. `Ctrl + Z` in the app undoes it. |
-| 🎨 | **4 writing styles** | Grammar, Professional, Concise and Friendly. Switch with one click. |
-| 🫧 | **Floating status bubble** | A small bubble near the mouse shows *Fixing…*, *Fixed ✓* or an error, so you know what is happening. |
-| 🧪 | **Try-it box** | Paste text on the Home page to test your key and compare styles before using the shortcut. |
-| 🕘 | **Session history** | See every before/after for this session and copy any result. Nothing is saved to disk. |
-| 📋 | **Clipboard restore** | Your previous clipboard comes back after each fix. |
-| 🌗 | **Dark and light mode** | A colourful, animated interface in either theme. |
+| ✉️ | **Send feedback** | Tell the developer about ideas or problems from inside the app. |
+| 🌈 | **Animated splash screen** | A colourful welcome screen while the app starts. |
+| 🫧 | **Floating status bubble** | Shows *Fixing…*, *Corrected ✓* or an error next to your mouse. |
+| 🔄 | **Automatic updates** | Checks at start-up, every 30 minutes and whenever you open the window. |
+| 🔐 | **Secure key storage** | API keys are kept in Windows Credential Manager. |
 | 🚀 | **Starts with Windows** | Runs quietly in the system tray from login. |
-| 🔄 | **Automatic updates** | Checks for new versions at start-up, every 30 minutes and whenever you open the window. |
-| 🔐 | **Secure key storage** | Your Gemini API key is kept in Windows Credential Manager, not in a text file. |
-| 🔗 | **GitHub page button** | Opens this project page from **Help** or the tray menu, to download the app, star it or report a problem. |
-| 🤖 | **Smart model choice** | Uses fast Gemini Flash models and switches automatically if a model is retired. |
 
 ## Screenshots
 
@@ -85,12 +93,20 @@ You never switch windows, copy and paste into a website, or install a browser ex
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/home.png" alt="Home page with status, model and Try-it box"><br><b>Home:</b> status, model, fixes this session and a Try-it box.</td>
-<td width="50%"><img src="docs/screenshots/status-bubble.png" alt="Floating status bubble after a grammar fix"><br><b>Status bubble:</b> confirms each fix next to your mouse.</td>
+<td width="50%"><img src="docs/screenshots/home.png" alt="Home page with status, model, shortcuts and Try-it box"><br><b>Home:</b> status, model, your three shortcuts and a Try-it box.</td>
+<td width="50%"><img src="docs/screenshots/quick-menu.png" alt="Quick menu at the mouse: fix, styles, translate, reply, snippets"><br><b>Quick menu:</b> fix, styles, translate, reply and snippets at the mouse.</td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/settings.png" alt="Settings: Gemini API key, model and writing style"><br><b>Settings:</b> API key, model, writing style, shortcut and behaviour.</td>
-<td><img src="docs/screenshots/history.png" alt="History of grammar corrections in Outlook, Word, Teams and Chrome"><br><b>History:</b> before and after for every fix, with the app it came from.</td>
+<td><img src="docs/screenshots/preview.png" alt="Preview changes with deletions in red and additions in green"><br><b>Preview:</b> changes highlighted before your text is replaced.</td>
+<td><img src="docs/screenshots/stats.png" alt="Statistics: total fixes, 14-day chart and most common mistakes"><br><b>Statistics:</b> a 14-day chart and your most common mistakes.</td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/status-bubble.png" alt="Floating status bubble after a grammar fix"><br><b>Status bubble:</b> confirms each fix next to your mouse.</td>
+<td><img src="docs/screenshots/arabic.png" alt="Gemini Grammar Fix in Arabic"><br><b>Arabic:</b> the whole window in Arabic.</td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/settings.png" alt="Settings: Gemini API key, model and writing style"><br><b>Settings:</b> keys, model, styles, shortcuts, dictionary, snippets and more.</td>
+<td><img src="docs/screenshots/history.png" alt="History of grammar corrections in Outlook, Word, Teams and Chrome"><br><b>History:</b> before and after, plus <b>Why?</b> to learn from each fix.</td>
 </tr>
 <tr>
 <td><img src="docs/screenshots/sign-in.png" alt="Sign in with Google screen"><br><b>Sign-in:</b> one click with your Google account.</td>
@@ -126,6 +142,19 @@ The free tier is enough for normal daily use. The key belongs to you and is only
 3. The bubble shows *Fixing…*, then your text is replaced with the corrected version.
 4. Don't like the result? Press **`Ctrl + Z`** in that app to undo it.
 
+**More shortcuts**
+
+- **`Ctrl + Shift + T`**: translate the selection into the language set in Settings (default English).
+- **`Ctrl + Shift + Space`**: open the Quick menu at the mouse, then press **1–9** or click:
+  - fix in your current style
+  - fix in another style, including your custom ones
+  - translate
+  - write a reply
+  - insert a snippet
+- **Snippets:** type a code such as `;thx`, select it and press `Ctrl + Shift + G`. It becomes your saved text.
+
+All three shortcuts can be changed or switched off in **Settings → Keyboard shortcuts**.
+
 **Example (Grammar style)**
 
 | Before | After |
@@ -144,15 +173,22 @@ The free tier is enough for normal daily use. The key belongs to you and is only
 ## Settings
 
 - **Google account:** see who is signed in, or sign out.
-- **Gemini API key:** paste, show/hide, test the connection, or get a free key.
-- **Model and writing style:** choose a Gemini model (↻ loads every model your key can use) and the default style.
-- **Keyboard shortcut:** record any key combination. It is registered system-wide, so it doesn't clash with the app you are typing in.
+- **Gemini API keys:** your main key, plus an optional **backup key** used automatically when the main one reaches its free limit. Test the connection or get a free key.
+- **Model and writing style:** choose a Gemini model (↻ loads every model your key can use), the default style, and the **Translate into** language.
+- **Keyboard shortcuts:** record Fix, Translate and Quick menu shortcuts. Leave Translate or Quick menu empty to turn them off.
+- **Custom styles:** one per line as `Name: instruction`.
+- **Personal dictionary:** words and terms Gemini must never change, one per line.
+- **Text snippets:** one per line as `;code = text` (write `\n` for a new line).
 - **Behaviour:**
   - Start automatically with Windows
   - Show the floating status bubble near the mouse
+  - Show a preview before replacing my text
+  - Play a sound when text is fixed
+  - Keep history after closing the app
   - Also show Windows tray notifications
-  - Put my previous clipboard back afterwards
-  - Wait before restoring clipboard (raise this for slow apps)
+  - Put my previous clipboard back afterwards, and how long to wait before restoring it
+- **App language:** English or العربية (Arabic). The app restarts to apply it.
+- **Theme** (bottom of the side bar): Light, Dark or Auto (follows Windows).
 
 ## Automatic updates
 
@@ -169,7 +205,9 @@ When a new version is out, a popup shows what's new. Click **Update** and the ap
 - **The text you correct is never collected.** It goes straight from your PC to Google Gemini using your own API key.
 - Signing in stores only your **name, email address and profile photo** and the date you first signed in, so the developer has a list of users.
 - Your API key is stored in **Windows Credential Manager**.
-- History is kept **in memory only** and disappears when you quit.
+- History, statistics, your dictionary and snippets stay **on your PC**. History is saved to disk only if you turn on *Keep history*.
+- An **anonymous usage count** (random ID, app version, language and number of fixes, never any text) helps the developer see how many copies are in use.
+- **Send feedback** sends only what you type, plus your email if you tick the box.
 - Full details: **[Privacy policy](https://vibe-coder-95.github.io/gemini-grammar-fix/privacy.html)**.
 
 ## System requirements
@@ -237,8 +275,14 @@ It covers the main job, correcting grammar and rewording in a chosen tone, acros
 **Does it support other languages?**
 Gemini understands many languages, and the app corrects text in the language you wrote it in.
 
-**Can I change the shortcut?**
-Yes. Open **Settings → Keyboard shortcut** and record a new one.
+**Can I change the shortcuts?**
+Yes. Open **Settings → Keyboard shortcuts** and record new ones, or leave Translate / Quick menu empty to turn them off.
+
+**Can it translate?**
+Yes. Select text and press `Ctrl + Shift + T`, or pick *Translate* in the Quick menu. Choose the language in **Settings → Translate into**.
+
+**Can I check the changes before they're pasted?**
+Turn on **Settings → Show a preview before replacing my text**. You'll see both versions with changes highlighted, and can replace or keep the original.
 
 **How do I uninstall it?**
 Quit it from the tray icon, then delete `%LOCALAPPDATA%\Programs\GeminiGrammarFix` and its shortcuts.

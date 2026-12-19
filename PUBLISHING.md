@@ -53,6 +53,13 @@ developer's Google account, type the message and click **Send to all users**. It
 on every running copy of the app within about a second; people who aren't running the
 app see it the next time they start it. **Stop showing current message** switches it off.
 Only the developer's Google account can send (enforced by the Firebase database rules).
+Pick **Schedule** to send it later (v4.0+ apps wait until that time).
+
+## Usage dashboard and feedback (v4.0+)
+Open **https://vibe-coder-95.github.io/gemini-grammar-fix/dashboard.html** and sign in with the
+developer's Google account to see installs, active users, versions in use, app languages and
+every message sent with **Send feedback** (mark them done there). Only the developer's account
+can read this data.
 
 ## Backup: popup message through GitHub (all versions, slower)
 Edit `announcement.json` in the repository (on GitHub: open the file → pencil icon →

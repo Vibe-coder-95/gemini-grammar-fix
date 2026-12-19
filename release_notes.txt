@@ -1,2 +1,8 @@
-- Instant messages: news from the developer now pops up within about a second
-- New colourful, animated splash screen when the app starts
+- Translate shortcut (Ctrl+Shift+T) and a Quick menu at the mouse (Ctrl+Shift+Space)
+- Your own custom styles, a personal dictionary and text snippets
+- Preview with changes highlighted before your text is replaced
+- "Why?" in History explains each correction
+- New Statistics page with a 14-day chart and your most common mistakes
+- Backup API key, offline notice, success sound and optional saved history
+- Light / Dark / Auto theme and the app in Arabic
+- Send feedback to the developer from inside the app

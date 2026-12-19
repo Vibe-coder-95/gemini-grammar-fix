@@ -59,7 +59,8 @@ button:hover{transform:translateY(-1px)}button:disabled{opacity:.5;cursor:defaul
 <div class="wrap">
   <header>
     <img src="icon.png" alt="">
-    <div><h1>Send a message to all users</h1><p>Pops up instantly on every running copy of Gemini Grammar Fix (v3.9 and newer).</p></div>
+    <div style="flex:1"><h1>Send a message to all users</h1><p>Pops up instantly on every running copy of Gemini Grammar Fix (v3.9 and newer).</p></div>
+    <a href="dashboard.html" style="color:#8AB4FF;text-decoration:none;font-weight:700">📊 Dashboard →</a>
   </header>
 
   <div id="signin" class="card hidden">
@@ -83,6 +84,12 @@ button:hover{transform:translateY(-1px)}button:disabled{opacity:.5;cursor:defaul
       <div class="two">
         <div><label for="link">Link (optional, https://)</label><input id="link" placeholder="https://…"></div>
         <div><label for="linkText">Button text</label><input id="linkText" placeholder="Open link" maxlength="30"></div>
+      </div>
+      <label>When</label>
+      <div class="row" style="margin-top:0">
+        <label style="margin:0;display:flex;gap:6px;align-items:center;color:var(--txt)"><input type="radio" name="when" value="now" checked style="width:auto"> Now</label>
+        <label style="margin:0;display:flex;gap:6px;align-items:center;color:var(--txt)"><input type="radio" name="when" value="later" style="width:auto"> Schedule</label>
+        <input type="datetime-local" id="at" style="width:auto;flex:1;min-width:200px" disabled>
       </div>
       <div class="row">
         <button class="primary" id="btnSend">🚀 Send to all users</button>
@@ -144,28 +151,45 @@ function preview() {
   $("pvLink").textContent = ($("linkText").value.trim() || "Open link") + " ↗";
 }
 ["title", "message", "link", "linkText"].forEach(id => $(id).addEventListener("input", preview));
+document.querySelectorAll('input[name=when]').forEach(r => r.addEventListener("change", () => {
+  const later = document.querySelector('input[name=when]:checked').value === "later";
+  $("at").disabled = !later;
+  if (later && !$("at").value) { const d = new Date(Date.now() + 3600e3); d.setMinutes(0, 0, 0);
+    $("at").value = new Date(d - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16); }
+  $("btnSend").textContent = later ? "⏰ Schedule message" : "🚀 Send to all users";
+}));
 preview();
 
 onValue(node, snap => {
   const m = snap.val();
   const on = !!(m && m.active && m.message);
   $("liveDot").classList.toggle("on", on);
-  $("liveText").textContent = on ? `“${m.message}” — sent ${m.sent ? new Date(m.sent).toLocaleString() : ""}` : "No message is showing right now.";
+  const sched = on && m.show_after && m.show_after > Date.now();
+  $("liveText").textContent = !on ? "No message is showing right now." : sched
+    ? `“${m.message}” — scheduled for ${new Date(m.show_after).toLocaleString()}`
+    : `“${m.message}” — sent ${m.sent ? new Date(m.sent).toLocaleString() : ""}`;
 }, () => { $("liveText").textContent = "Couldn't read the live message."; });
 
 $("btnSend").onclick = async () => {
   const message = $("message").value.trim(), link = $("link").value.trim();
   if (!message) return say($("sendMsg"), "Type a message first.", "err");
   if (link && !link.startsWith("https://")) return say($("sendMsg"), "The link must start with https://", "err");
-  if (!confirm("Send this message to every user now?")) return;
+  const later = document.querySelector('input[name=when]:checked').value === "later";
+  let showAfter = 0;
+  if (later) {
+    showAfter = new Date($("at").value).getTime();
+    if (!showAfter || showAfter < Date.now() + 30e3) return say($("sendMsg"), "Pick a time in the future.", "err");
+  }
+  if (!confirm(later ? `Schedule this message for ${new Date(showAfter).toLocaleString()}?` : "Send this message to every user now?")) return;
   $("btnSend").disabled = true; say($("sendMsg"), "Sending…");
   try {
     await set(node, {
       id: "msg-" + Date.now(), active: true,
       title: $("title").value.trim() || "Message from the developer",
-      message, link, link_text: $("linkText").value.trim(), sent: serverTimestamp()
+      message, link, link_text: $("linkText").value.trim(), sent: serverTimestamp(),
+      ...(showAfter ? { show_after: showAfter } : {})
     });
-    say($("sendMsg"), "✓ Sent! It's popping up on every running app now.", "ok");
+    say($("sendMsg"), showAfter ? `✓ Scheduled for ${new Date(showAfter).toLocaleString()}. Apps on v4.0+ will show it then (copies still on v3.9 show it straight away).` : "✓ Sent! It's popping up on every running app now.", "ok");
   } catch (e) {
     say($("sendMsg"), "Not sent: " + (e.code === "PERMISSION_DENIED" ? "this Google account isn't allowed to send messages." : (e.message || e)), "err");
   } finally { $("btnSend").disabled = false; }

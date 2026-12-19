@@ -14,6 +14,17 @@ owned by the developer:
 - your **Google account ID** (a number that identifies your account)
 - the **date you first signed in**
 
+The app also sends, every few hours, an **anonymous usage count**: a random ID made on
+your PC (not linked to your name or Google account), the app version, the app language
+and the number of fixes made. It never includes any text. This shows the developer how
+many copies are in use.
+
+If you use **Send feedback**, your message and the app version are sent to the developer.
+Your email and name are added only if you tick "Include my email".
+
+Your statistics, personal dictionary, snippets and (if you turn it on) saved history stay
+on your PC.
+
 Nothing else is collected.
 
 ## What we never collect
