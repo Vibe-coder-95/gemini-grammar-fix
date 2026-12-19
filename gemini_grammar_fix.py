@@ -35,7 +35,7 @@ except Exception:
 # ============================================================== constants
 APP_NAME = "GeminiGrammarFix"
 APP_TITLE = "Gemini Grammar Fix"
-VERSION = "3.8"
+VERSION = "3.9"
 CONFIG_DIR = Path(os.getenv("APPDATA", str(Path.home()))) / APP_NAME
 CONFIG_FILE = CONFIG_DIR / "config.json"
 LOG_FILE = CONFIG_DIR / "log.txt"
@@ -917,6 +917,88 @@ def fetch_announcement() -> dict:
         return json.loads(r.read().decode("utf-8-sig"))
 
 
+# Instant messages: every running app keeps a live connection to this Firebase
+# Realtime Database node, so a message sent from the "Send message" page pops up
+# within about a second. Anyone can read it; only the developer can write it.
+MESSAGES_STREAM_URL = ("https://gen-lang-client-0991323786-default-rtdb.firebaseio.com/"
+                       "announcement.json")
+
+
+def message_key(m: dict) -> str:
+    body = f"{m.get('title', '')}|{m.get('message', '')}".encode("utf-8")
+    return f"{m.get('id', '')}:{hashlib.sha1(body).hexdigest()[:8]}"
+
+
+class MessageStream:
+    """Listens to Firebase with Server-Sent Events and calls on_message(dict) on change."""
+
+    def __init__(self, url: str, on_message):
+        self.url, self.on_message = url, on_message
+        self.state = None
+        self.stop_flag = threading.Event()
+        self.connected = False
+
+    def start(self):
+        if self.url:
+            threading.Thread(target=self._run, daemon=True, name="messages").start()
+
+    def stop(self):
+        self.stop_flag.set()
+
+    def _apply(self, path: str, data, patch: bool):
+        parts = [p for p in (path or "/").split("/") if p]
+        if not parts:
+            if patch and isinstance(self.state, dict) and isinstance(data, dict):
+                self.state.update(data)
+            else:
+                self.state = data
+            return
+        if not isinstance(self.state, dict):
+            self.state = {}
+        node = self.state
+        for k in parts[:-1]:
+            node = node.setdefault(k, {})
+        if patch and isinstance(data, dict):
+            node.setdefault(parts[-1], {}).update(data)
+        elif data is None:
+            node.pop(parts[-1], None)
+        else:
+            node[parts[-1]] = data
+
+    def _run(self):
+        delay = 3
+        while not self.stop_flag.is_set():
+            try:
+                req = urllib.request.Request(self.url, headers={
+                    "Accept": "text/event-stream", "User-Agent": f"{APP_NAME}/{VERSION}"})
+                # Firebase sends a keep-alive every ~30 s; 90 s of silence = dead link
+                with urllib.request.urlopen(req, timeout=90) as r:
+                    self.connected = True
+                    log("message stream connected")
+                    delay = 3
+                    event = None
+                    for raw in r:
+                        if self.stop_flag.is_set():
+                            return
+                        line = raw.decode("utf-8", "replace").rstrip("\r\n")
+                        if line.startswith("event:"):
+                            event = line[6:].strip()
+                        elif line.startswith("data:") and event in ("put", "patch"):
+                            payload = json.loads(line[5:].strip() or "null") or {}
+                            self._apply(payload.get("path", "/"), payload.get("data"),
+                                        event == "patch")
+                            if isinstance(self.state, dict):
+                                self.on_message(dict(self.state))
+                        elif event in ("cancel", "auth_revoked"):
+                            break
+            except Exception as e:
+                if not self.stop_flag.is_set():
+                    log(f"message stream: {e!r}, reconnecting in {delay} s")
+            self.connected = False
+            self.stop_flag.wait(delay)
+            delay = min(delay * 2, 120)
+
+
 def fetch_manifest() -> dict:
     sep = "&" if "?" in MANIFEST_URL else "?"
     req = urllib.request.Request(f"{MANIFEST_URL}{sep}t={int(time.time())}", headers={
@@ -1549,6 +1631,9 @@ class App:
         self.fixed_count = 0
         self.hotkey = GlobalHotkey(self.on_hotkey)
         self.last_update_check = time.time()     # the first automatic check runs at 8 s
+        self.msg_lock = threading.Lock()
+        self.msg_stream = MessageStream(MESSAGES_STREAM_URL,
+                                        lambda m: self.consider_message(m, "stream"))
         remove_old_versions_from_startup()
 
         ctk.set_appearance_mode(self.cfg["theme"])
@@ -1606,6 +1691,7 @@ class App:
             self.toast("Installed ✓  Find it in the Start menu and on your desktop.", "ok")
         if MANIFEST_URL:
             self.root.after(8000, self.auto_check_updates)
+        self.msg_stream.start()
 
     # ------------------------------------------------------------ layout
     def build_ui(self):
@@ -2357,7 +2443,43 @@ class App:
         self.show_gate()
 
     # ------------------------------------------------------------ updates
+    def consider_message(self, m: dict, source: str):
+        """Show a developer message once. Called from any thread."""
+        with self.msg_lock:
+            if not isinstance(m, dict):
+                return
+            mid = str(m.get("id", "")).strip()
+            if not (m.get("active") and mid and str(m.get("message", "")).strip()):
+                return
+            if self.needs_sign_in():
+                return                      # shown after sign-in instead
+            key = message_key(m)
+            seen = self.cfg.setdefault("seen_messages", [])
+            if key in seen or mid in seen:
+                return
+            seen.append(key)
+            del seen[:-50]
+            save_config(self.cfg)
+        if source == "github" and "--updated" in sys.argv and m.get("in_release_notes"):
+            log(f"message {mid} already shown in the update popup")
+            return
+        log(f"showing message {mid} (via {source})")
+        self.ui(lambda: self.show_message(m))
+
+    def show_message(self, m: dict):
+        if IS_WIN:
+            try:
+                ctypes.windll.user32.MessageBeep(0x40)      # MB_ICONINFORMATION sound
+            except Exception:
+                pass
+        MessageDialog(self, m)
+        self.notify(str(m.get("message", ""))[:120])
+
     def check_messages(self):
+        """Fallback/backup: also read the message from the live stream's last state and
+        from announcement.json on GitHub (for when Firebase can't be reached)."""
+        if self.msg_stream.state:
+            self.consider_message(self.msg_stream.state, "stream")
         if not MANIFEST_URL:
             return
 
@@ -2367,21 +2489,7 @@ class App:
             except Exception as e:
                 log(f"message check failed: {e!r}")
                 return
-            mid = str(m.get("id", "")).strip()
-            if self.needs_sign_in():
-                return                      # shown after sign-in instead
-            seen = self.cfg.setdefault("seen_messages", [])
-            if not (m.get("active") and mid and m.get("message")) or mid in seen:
-                return
-            seen.append(mid)
-            del seen[:-50]
-            save_config(self.cfg)
-            if "--updated" in sys.argv and m.get("in_release_notes"):
-                log(f"message {mid} already shown in the update popup")
-                return
-            log(f"showing message {mid}")
-            self.ui(lambda: MessageDialog(self, m))
-            self.notify(m.get("message", "")[:120])
+            self.consider_message(m, "github")
 
         threading.Thread(target=worker, daemon=True).start()
 
@@ -2533,6 +2641,7 @@ class App:
     def quit(self):
         log("quitting")
         self.hotkey.stop()
+        self.msg_stream.stop()
         try:
             self.icon.stop()
         except Exception:
@@ -2543,11 +2652,252 @@ class App:
         self.root.mainloop()
 
 
+# ---------------------------------------------------------------- splash screen
+class SplashScreen:
+    """Borderless, colourful animated start-up screen (flowing gradient, glowing pulsing
+    logo, twinkling sparkles, progress bar). Shown before the main window is built."""
+    KEY = "#010203"            # transparent colour, gives the window rounded corners
+    STEPS = ["Starting up…", "Connecting to Gemini…", "Getting your shortcut ready…",
+             "Ready ✓"]
+
+    def __init__(self, min_seconds: float = 2.4):
+        import math, random
+        self.math = math
+        self.t0 = time.time()
+        self.min_seconds = min_seconds
+        self.root = tk.Tk()
+        self.root.withdraw()
+        self.root.overrideredirect(True)
+        sc = 1.0
+        if IS_WIN:
+            try:
+                sc = max(1.0, ctypes.windll.user32.GetDpiForSystem() / 96)
+            except Exception:
+                pass
+        self.sc = sc
+        W, H = int(540 * sc), int(330 * sc)
+        self.W, self.H = W, H
+        sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
+        self.root.geometry(f"{W}x{H}+{(sw - W) // 2}+{(sh - H) // 2}")
+        self.root.configure(bg=self.KEY)
+        try:
+            self.root.attributes("-transparentcolor", self.KEY)
+        except Exception:
+            pass
+        self.root.attributes("-topmost", True)
+        self.root.attributes("-alpha", 0.0)
+        self.cv = tk.Canvas(self.root, width=W, height=H, bg=self.KEY,
+                            highlightthickness=0, bd=0)
+        self.cv.pack()
+
+        # flowing gradient, darkened towards the bottom for readable text
+        self.loop = W * 2
+        strip = gradient_strip(self.loop, H)
+        wide = Image.new("RGB", (self.loop + W, H))
+        wide.paste(strip, (0, 0))
+        wide.paste(strip.crop((0, 0, W, H)), (self.loop, 0))
+        shade = Image.linear_gradient("L").resize((W, H)).point(lambda v: int(v * 0.55))
+        self.wide = Image.composite(Image.new("RGB", wide.size, (14, 16, 34)), wide,
+                                    shade.resize(wide.size))
+        r = int(26 * sc)
+        self.mask = Image.new("L", (W, H), 0)
+        ImageDraw.Draw(self.mask).rounded_rectangle((0, 0, W - 1, H - 1), r, fill=255)
+        self.keybg = Image.new("RGB", (W, H), self.KEY)
+        # soft light blobs that drift over the gradient
+        self.blobs = []
+        rnd = random.Random(3)
+        for col in ((255, 255, 255), (255, 214, 120), (140, 230, 255)):
+            d = int(rnd.uniform(170, 240) * sc)
+            g = Image.new("L", (d, d), 0)
+            ImageDraw.Draw(g).ellipse((d * .2, d * .2, d * .8, d * .8), fill=70)
+            from PIL import ImageFilter
+            g = g.filter(ImageFilter.GaussianBlur(d / 7))
+            self.blobs.append((Image.new("RGB", (d, d), col), g, d,
+                               rnd.uniform(0, 6.28), rnd.uniform(0.6, 1.1)))
+        self.bg_photo = None
+        self.bg_id = self.cv.create_image(0, 0, anchor="nw")
+
+        # logo with a white glow, pre-rendered at several sizes for the pulse
+        self.logo_frames = []
+        try:
+            from PIL import ImageFilter
+            ico = Image.open(resource_path("app.ico"))
+            ico = ico.convert("RGBA")
+            for i in range(24):
+                k = 1 + 0.06 * math.sin(i / 24 * 2 * math.pi)
+                size = int(92 * sc * k)
+                pad = int(50 * sc)
+                canvas = Image.new("RGBA", (size + pad * 2, size + pad * 2), (0, 0, 0, 0))
+                glow = Image.new("L", canvas.size, 0)
+                ImageDraw.Draw(glow).rounded_rectangle(
+                    (pad - 6, pad - 6, pad + size + 6, pad + size + 6), int(size * .28),
+                    fill=int(150 + 60 * math.sin(i / 24 * 2 * math.pi)))
+                glow = glow.filter(ImageFilter.GaussianBlur(14 * sc))
+                halo = Image.new("RGBA", canvas.size, (255, 255, 255, 0))
+                halo.putalpha(glow)
+                canvas.alpha_composite(halo)
+                canvas.alpha_composite(ico.resize((size, size), Image.LANCZOS), (pad, pad))
+                self.logo_frames.append(canvas)          # blended into the background
+        except Exception as e:
+            log(f"splash logo: {e!r}")
+
+        f = lambda size, w="normal": (FONT, int(size), w)
+        x0 = int(200 * sc)
+        self.cv.create_text(x0 + 2, int(102 * sc) + 2, text="Gemini Grammar Fix", anchor="w",
+                            fill="#1A1440", font=f(25, "bold"))
+        self.cv.create_text(x0, int(102 * sc), text="Gemini Grammar Fix", anchor="w",
+                            fill="white", font=f(25, "bold"))
+        self.cv.create_text(x0, int(138 * sc), text="AI grammar fixer for every Windows app",
+                            anchor="w", fill="#F1F0FF", font=f(11))
+        self.chips = []
+        cx = x0
+        for label in ("Grammar ✓", "Spelling ✓", "Tone ✓"):
+            tid = self.cv.create_text(cx + int(12 * sc), int(176 * sc), text=label,
+                                      anchor="w", fill="#5B3FD6", font=f(10, "bold"))
+            bx = self.cv.bbox(tid) or (cx, 0, cx + int(80 * sc), 0)
+            pill = self.cv.create_polygon(self._pill(cx, int(163 * sc), bx[2] + int(12 * sc),
+                                                     int(189 * sc)), smooth=True,
+                                          fill="#FFFFFF", outline="", state="hidden")
+            self.cv.itemconfigure(tid, state="hidden")
+            self.cv.tag_raise(tid)
+            self.chips.append((pill, tid))
+            cx = bx[2] + int(22 * sc)
+
+        # progress bar
+        self.bx0, self.bx1 = int(40 * sc), W - int(40 * sc)
+        self.by0, self.by1 = H - int(70 * sc), H - int(60 * sc)
+        self.cv.create_polygon(self._pill(self.bx0, self.by0, self.bx1, self.by1),
+                               smooth=True, fill="#2A2350", outline="")
+        self.bar = self.cv.create_polygon(self._pill(self.bx0, self.by0, self.bx0 + 12,
+                                                     self.by1), smooth=True,
+                                          fill="white", outline="")
+        self.shine = self.cv.create_oval(0, 0, 0, 0, fill="#FFE9A8", outline="")
+        self.status = self.cv.create_text(self.bx0, H - int(36 * sc), text=self.STEPS[0],
+                                          anchor="w", fill="#E7E4FF", font=f(10))
+        self.cv.create_text(self.bx1, H - int(36 * sc), text=f"v{VERSION}", anchor="e",
+                            fill="#C9C3F5", font=f(10, "bold"))
+
+        self.sparks = []
+        for _ in range(16):
+            x, y = rnd.uniform(30 * sc, W - 30 * sc), rnd.uniform(24 * sc, H - 90 * sc)
+            item = self.cv.create_text(x, y, text=rnd.choice("✦✧⋆"), fill="white",
+                                       font=f(rnd.choice((8, 10, 12, 15))))
+            self.sparks.append([item, x, y, rnd.uniform(0.3, 0.9), rnd.uniform(0, 6.28)])
+        self.frame = 0
+        self.done = False
+        self.progress = 0.0
+        self.root.deiconify()
+        self._tick()
+
+    def _pill(self, x1, y1, x2, y2):
+        r = (y2 - y1) / 2
+        return [x1 + r, y1, x2 - r, y1, x2, y1, x2, y1 + r, x2, y2 - r, x2, y2, x2 - r, y2,
+                x1 + r, y2, x1, y2, x1, y2 - r, x1, y1 + r, x1, y1]
+
+    def _tick(self):
+        if self.done:
+            return
+        m, sc = self.math, self.sc
+        self.frame += 1
+        t = time.time() - self.t0
+        # background
+        off = int(t * 140 * sc) % self.loop
+        bg = self.wide.crop((off, 0, off + self.W, self.H))
+        for col, alpha, d, ph, sp in self.blobs:
+            x = int(self.W / 2 + m.cos(t * sp + ph) * self.W * 0.38 - d / 2)
+            y = int(self.H / 2 + m.sin(t * sp * 1.3 + ph) * self.H * 0.32 - d / 2)
+            bg.paste(col, (x, y), alpha)
+        # logo pulse + gentle bob, blended into the frame (no reliance on Tk alpha)
+        if self.logo_frames:
+            lg = self.logo_frames[self.frame % len(self.logo_frames)]
+            cx, cy = int(110 * sc), int(128 * sc + 5 * sc * m.sin(t * 2.2))
+            bg = bg.convert("RGBA")
+            bg.alpha_composite(lg, (cx - lg.width // 2, cy - lg.height // 2))
+            bg = bg.convert("RGB")
+        frame = Image.composite(bg, self.keybg, self.mask)
+        self.bg_photo = ImageTk.PhotoImage(frame)
+        self.cv.itemconfigure(self.bg_id, image=self.bg_photo)
+        # sparkles drift up and twinkle
+        for s in self.sparks:
+            s[2] -= s[3] * sc
+            if s[2] < 20 * sc:
+                s[2] = self.H - 90 * sc
+            s[4] += 0.18
+            tw = (m.sin(s[4]) + 1) / 2
+            self.cv.coords(s[0], s[1] + 6 * m.sin(s[4] / 3), s[2])
+            self.cv.itemconfigure(s[0], fill="#FFFFFF" if tw > 0.5 else "#FFE9A8",
+                                  state="normal" if tw > 0.15 else "hidden")
+        # chips pop in one by one
+        for n, (pill, tid) in enumerate(self.chips):
+            if t > 0.45 + n * 0.35:
+                self.cv.itemconfigure(pill, state="normal")
+                self.cv.itemconfigure(tid, state="normal")
+        # progress (eases towards the target; reaches 100% at min_seconds)
+        target = min(1.0, t / self.min_seconds)
+        self.progress += (target - self.progress) * 0.18
+        p = self.progress
+        x2 = self.bx0 + max(12, (self.bx1 - self.bx0) * p)
+        self.cv.coords(self.bar, *self._pill(self.bx0, self.by0, x2, self.by1))
+        r = (self.by1 - self.by0)
+        self.cv.coords(self.shine, x2 - r * 1.1, self.by0 - r * 0.6, x2 + r * 0.1,
+                       self.by1 + r * 0.6)
+        step = min(len(self.STEPS) - 1, int(p * (len(self.STEPS) - 1) + 0.15))
+        self.cv.itemconfigure(self.status, text=self.STEPS[step])
+        # fade in
+        if t < 0.35:
+            self.root.attributes("-alpha", t / 0.35)
+        else:
+            self.root.attributes("-alpha", 1.0)
+        if t >= self.min_seconds + 0.25:
+            self.root.quit()
+            return
+        self.root.after(33, self._tick)
+
+    def run(self):
+        self.root.mainloop()
+
+    def close(self):
+        """Fade out and destroy (called once the main window is ready)."""
+        self.done = True
+        try:
+            for a in range(10, -1, -2):
+                self.root.attributes("-alpha", a / 10)
+                self.root.update()
+                time.sleep(0.03)
+            self.root.destroy()
+        except Exception:
+            pass
+
+
+def show_splash():
+    """Run the splash, return it (still on screen) so it can close once the app is
+    ready. Never lets a problem with the splash stop the app from starting."""
+    if "--tray" in sys.argv or "--no-splash" in sys.argv:
+        return None
+    try:
+        sp = SplashScreen()
+        sp.run()
+        return sp
+    except Exception as e:
+        log(f"splash failed: {e!r}")
+        return None
+
+
 if __name__ == "__main__":
     handle_command_line()
     _mutex = single_instance_guard()
     try:
-        App(start_hidden="--tray" in sys.argv).run()
+        splash = show_splash()
+        tk._default_root = None          # the main window becomes Tk's default root
+        app = App(start_hidden="--tray" in sys.argv)
+        if splash:
+            splash.close()
+            try:
+                app.root.lift()
+                app.root.focus_force()
+            except Exception:
+                pass
+        app.run()
     except Exception as exc:
         import traceback
         log("CRASH:\n" + traceback.format_exc())

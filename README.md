@@ -15,7 +15,7 @@ It works in Outlook, Word, Excel, Teams, Chrome, Edge, WhatsApp Desktop, Notepad
 <a href="CHANGELOG.md">Version history</a> ·
 <a href="https://vibe-coder-95.github.io/gemini-grammar-fix/privacy.html">Privacy policy</a>
 
-![Version](https://img.shields.io/badge/version-3.8-9B72F5?style=flat-square)
+![Version](https://img.shields.io/badge/version-3.9-9B72F5?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6?style=flat-square&logo=windows)
 ![AI](https://img.shields.io/badge/AI-Google%20Gemini-4C8DF6?style=flat-square&logo=googlegemini&logoColor=white)
 ![Price](https://img.shields.io/badge/price-free-22C55E?style=flat-square)
@@ -63,6 +63,8 @@ You never switch windows, copy and paste into a website, or install a browser ex
 
 | | Feature | What it does |
 |---|---|---|
+| 📣 | **Instant messages** | News from the developer pops up on every running copy within about a second. |
+| 🌈 | **Animated splash screen** | A colourful, animated welcome screen while the app starts. |
 | ⌨️ | **One global shortcut** | `Ctrl + Shift + G` by default. Record any other shortcut in Settings. Works in every app, even when Gemini Grammar Fix is minimised. |
 | ✍️ | **Fix in place** | Replaces the selected text directly. `Ctrl + Z` in the app undoes it. |
 | 🎨 | **4 writing styles** | Grammar, Professional, Concise and Friendly. Switch with one click. |
@@ -78,6 +80,8 @@ You never switch windows, copy and paste into a website, or install a browser ex
 | 🤖 | **Smart model choice** | Uses fast Gemini Flash models and switches automatically if a model is retired. |
 
 ## Screenshots
+
+<p align="center"><img src="docs/screenshots/splash.png" alt="Gemini Grammar Fix animated splash screen" width="560"><br><b>Splash screen:</b> a flowing colour gradient, glowing logo and progress bar while the app starts.</p>
 
 <table>
 <tr>

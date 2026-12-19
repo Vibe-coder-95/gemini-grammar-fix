@@ -47,7 +47,14 @@ Each update:
 - The app installs to `%LOCALAPPDATA%\Programs\GeminiGrammarFix\`. Users can remove
   it with **Help → Uninstall**.
 
-## Send a popup message to all users (no new version needed)
+## Send an instant popup message to all users (v3.9+)
+Open **https://vibe-coder-95.github.io/gemini-grammar-fix/send.html**, sign in with the
+developer's Google account, type the message and click **Send to all users**. It pops up
+on every running copy of the app within about a second; people who aren't running the
+app see it the next time they start it. **Stop showing current message** switches it off.
+Only the developer's Google account can send (enforced by the Firebase database rules).
+
+## Backup: popup message through GitHub (all versions, slower)
 Edit `announcement.json` in the repository (on GitHub: open the file → pencil icon →
 **Commit changes**), or ask Claude to do it:
 

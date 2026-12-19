@@ -1,2 +1,2 @@
-- New "GitHub page" button in Help and in the tray menu: opens the project page, where you can download the app, star it or report a problem
-- New neutral sample text in the Try-it box on the Home page
+- Instant messages: news from the developer now pops up within about a second
+- New colourful, animated splash screen when the app starts

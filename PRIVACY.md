@@ -21,6 +21,9 @@ Nothing else is collected.
   your own API key, and is never sent to the developer.
 - Your Gemini API key. It stays in Windows Credential Manager on your PC.
 - Your Google password. Sign-in happens on Google's own page, and the app never sees it.
+- Anything when the app checks for developer messages. The app keeps a read-only
+  connection to Google Firebase to receive messages from the developer instantly; it only
+  downloads the message and sends nothing about you.
 
 ## Why
 To keep a list of the people who use the app, and to contact users about the app
