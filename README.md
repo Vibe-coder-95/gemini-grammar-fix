@@ -7,7 +7,7 @@ with a corrected version from Google Gemini.
 ![Gemini Grammar Fix](screenshot.png)
 
 ## ⬇️ Download
-### **[⬇️ Download GeminiGrammarFix.exe](https://github.com/rasakrijas95-prog/gemini-grammar-fix/raw/main/download/GeminiGrammarFix.exe)**
+### **[⬇️ Download GeminiGrammarFix.exe](https://github.com/Vibe-coder-95/gemini-grammar-fix/raw/main/download/GeminiGrammarFix.exe)**
 
 Older versions and release notes are in the [Version history](CHANGELOG.md).
 
@@ -17,7 +17,7 @@ Older versions and release notes are in the [Version history](CHANGELOG.md).
 3. Select text in any app and press **Ctrl + Shift + G**.
 
 ## Privacy
-Signing in stores your name, email and profile photo so the developer has a list of users. The text you correct is never collected. See the [privacy policy](https://rasakrijas95-prog.github.io/gemini-grammar-fix/privacy.html).
+Signing in stores your name, email and profile photo so the developer has a list of users. The text you correct is never collected. See the [privacy policy](https://vibe-coder-95.github.io/gemini-grammar-fix/privacy.html).
 
 ## Features
 - Works in every app, and the shortcut doesn't interfere with the app you're typing in

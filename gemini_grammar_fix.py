@@ -35,7 +35,7 @@ except Exception:
 # ============================================================== constants
 APP_NAME = "GeminiGrammarFix"
 APP_TITLE = "Gemini Grammar Fix"
-VERSION = "3.6"
+VERSION = "3.7"
 CONFIG_DIR = Path(os.getenv("APPDATA", str(Path.home()))) / APP_NAME
 CONFIG_FILE = CONFIG_DIR / "config.json"
 LOG_FILE = CONFIG_DIR / "log.txt"

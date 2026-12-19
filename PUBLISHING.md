@@ -1,9 +1,9 @@
 # Publishing updates
 
 **Download link to share:**
-https://github.com/rasakrijas95-prog/gemini-grammar-fix/raw/main/download/GeminiGrammarFix.exe
+https://github.com/Vibe-coder-95/gemini-grammar-fix/raw/main/download/GeminiGrammarFix.exe
 
-**Project page:** https://github.com/rasakrijas95-prog/gemini-grammar-fix
+**Project page:** https://github.com/Vibe-coder-95/gemini-grammar-fix
 
 ## How updates reach users
 - `download/GeminiGrammarFix.exe` is always the current app (the share link).
@@ -27,7 +27,7 @@ One-time setup:
 1. Install Python 3.11+ from python.org (tick **Add python.exe to PATH**).
 2. Install Git: `winget install --id Git.Git`
 3. Get the project:
-   `git clone https://github.com/rasakrijas95-prog/gemini-grammar-fix`
+   `git clone https://github.com/Vibe-coder-95/gemini-grammar-fix`
 
 Each update:
 1. Edit `gemini_grammar_fix.py` and raise `VERSION = "3.1"` → `"3.2"`.

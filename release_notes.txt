@@ -1,5 +1,2 @@
-- Brand-new colourful, animated design
-- Fixed: 'Start with Windows' now works, even if it was switched off in Task Manager
-- Fixed: sign-in no longer gets stuck on 'Waiting for Google'
-- Updates are now checked automatically every 30 minutes
-- Removed the download page button
+- The project moved to the GitHub account Vibe-coder-95
+- New website address: https://vibe-coder-95.github.io/gemini-grammar-fix/

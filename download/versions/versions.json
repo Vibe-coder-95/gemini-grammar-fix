@@ -1,7 +1,15 @@
 [
   {
+    "version": "3.7",
+    "url": "https://github.com/Vibe-coder-95/gemini-grammar-fix/raw/main/download/versions/GeminiGrammarFix_v3.7.exe",
+    "sha256": "6e2484e1803c2d6be1072068e19807cb656c48ddb74cfcdb6d5f9c5f4c3bd54f",
+    "notes": "- The project moved to the GitHub account Vibe-coder-95\n- New website address: https://vibe-coder-95.github.io/gemini-grammar-fix/",
+    "mandatory": false,
+    "published": "2026-12-19"
+  },
+  {
     "version": "3.6",
-    "url": "https://github.com/rasakrijas95-prog/gemini-grammar-fix/raw/main/download/versions/GeminiGrammarFix_v3.6.exe",
+    "url": "https://github.com/Vibe-coder-95/gemini-grammar-fix/raw/main/download/versions/GeminiGrammarFix_v3.6.exe",
     "sha256": "9b5fa8618ed4a184fb01157de3dd7dc05722eb29ecb40556dcd326acd3049439",
     "notes": "- Brand-new colourful, animated design\n- Fixed: 'Start with Windows' now works, even if it was switched off in Task Manager\n- Fixed: sign-in no longer gets stuck on 'Waiting for Google'\n- Updates are now checked automatically every 30 minutes\n- Removed the download page button",
     "mandatory": false,
@@ -9,15 +17,15 @@
   },
   {
     "version": "3.5",
-    "url": "https://github.com/rasakrijas95-prog/gemini-grammar-fix/raw/main/download/versions/GeminiGrammarFix_v3.5.exe",
+    "url": "https://github.com/Vibe-coder-95/gemini-grammar-fix/raw/main/download/versions/GeminiGrammarFix_v3.5.exe",
     "sha256": "f4b3b8193c94b59715e9b5ea0d4eddaa2bea66c285ca020ccefe3f21b240a67b",
-    "notes": "- Sign in with your Google account (required from this version)\n- New website and privacy policy: https://rasakrijas95-prog.github.io/gemini-grammar-fix/\n- Your corrected text is never collected",
+    "notes": "- Sign in with your Google account (required from this version)\n- New website and privacy policy: https://vibe-coder-95.github.io/gemini-grammar-fix/\n- Your corrected text is never collected",
     "mandatory": false,
     "published": "2026-12-19"
   },
   {
     "version": "3.4",
-    "url": "https://github.com/rasakrijas95-prog/gemini-grammar-fix/raw/main/download/versions/GeminiGrammarFix_v3.4.exe",
+    "url": "https://github.com/Vibe-coder-95/gemini-grammar-fix/raw/main/download/versions/GeminiGrammarFix_v3.4.exe",
     "sha256": "5ca03d7212a8f67d263eedda09edf5fb9d6d80b952721bfba5049ddabd27f2d6",
     "notes": "Hi! This is free now.\n\n- Messages from the developer now appear as a popup",
     "mandatory": false,
@@ -25,7 +33,7 @@
   },
   {
     "version": "3.3",
-    "url": "https://github.com/rasakrijas95-prog/gemini-grammar-fix/raw/main/download/versions/GeminiGrammarFix_v3.3.exe",
+    "url": "https://github.com/Vibe-coder-95/gemini-grammar-fix/raw/main/download/versions/GeminiGrammarFix_v3.3.exe",
     "sha256": "3768f3624bd19d77fa4e8ce6f7288d054d5965aa3370a4dc9a33536de689b662",
     "notes": "- Rolled back to the 3.1 version of the app\n- The About page and bubble opacity control from 3.2 are removed",
     "mandatory": true,
@@ -33,7 +41,7 @@
   },
   {
     "version": "3.1",
-    "url": "https://github.com/rasakrijas95-prog/gemini-grammar-fix/raw/main/download/versions/GeminiGrammarFix_v3.1.exe",
+    "url": "https://github.com/Vibe-coder-95/gemini-grammar-fix/raw/main/download/versions/GeminiGrammarFix_v3.1.exe",
     "sha256": "2975fcadbe0112c526bcd5d1da1c6e294d44e78c8f427b76baaddf15e0dd683e",
     "notes": "- First public release\n- Fix grammar in any app: select text and press Ctrl+Shift+G\n- Writing styles: Grammar, Professional, Concise, Friendly\n- Automatic updates",
     "mandatory": false,

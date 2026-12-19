@@ -1,8 +1,8 @@
 {
-  "version": "3.6",
-  "url": "https://github.com/rasakrijas95-prog/gemini-grammar-fix/raw/main/download/versions/GeminiGrammarFix_v3.6.exe",
-  "sha256": "9b5fa8618ed4a184fb01157de3dd7dc05722eb29ecb40556dcd326acd3049439",
-  "notes": "- Brand-new colourful, animated design\n- Fixed: 'Start with Windows' now works, even if it was switched off in Task Manager\n- Fixed: sign-in no longer gets stuck on 'Waiting for Google'\n- Updates are now checked automatically every 30 minutes\n- Removed the download page button",
+  "version": "3.7",
+  "url": "https://github.com/Vibe-coder-95/gemini-grammar-fix/raw/main/download/versions/GeminiGrammarFix_v3.7.exe",
+  "sha256": "6e2484e1803c2d6be1072068e19807cb656c48ddb74cfcdb6d5f9c5f4c3bd54f",
+  "notes": "- The project moved to the GitHub account Vibe-coder-95\n- New website address: https://vibe-coder-95.github.io/gemini-grammar-fix/",
   "mandatory": false,
   "published": "2026-12-19"
 }
