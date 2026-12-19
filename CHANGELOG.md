@@ -4,6 +4,19 @@
 
 Older versions are kept here in case you need to go back. Installed apps update themselves automatically.
 
+## v4.0 - 2026-12-19
+
+[Download v4.0](https://github.com/Vibe-coder-95/gemini-grammar-fix/raw/main/download/versions/GeminiGrammarFix_v4.0.exe) · SHA-256: `b1662159479d6a895504c9888d265ec188b2c390b66b0a5358f924f35262a994`
+
+- Translate shortcut (Ctrl+Shift+T) and a Quick menu at the mouse (Ctrl+Shift+Space)
+- Your own custom styles, a personal dictionary and text snippets
+- Preview with changes highlighted before your text is replaced
+- "Why?" in History explains each correction
+- New Statistics page with a 14-day chart and your most common mistakes
+- Backup API key, offline notice, success sound and optional saved history
+- Light / Dark / Auto theme and the app in Arabic
+- Send feedback to the developer from inside the app
+
 ## v3.9 - 2026-12-19
 
 [Download v3.9](https://github.com/Vibe-coder-95/gemini-grammar-fix/raw/main/download/versions/GeminiGrammarFix_v3.9.exe) · SHA-256: `68472521dbffcfc009628e6b22f226440ab623119f7873384641e296f641c2ec`

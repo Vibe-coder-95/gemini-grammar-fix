@@ -1,5 +1,13 @@
 [
   {
+    "version": "4.0",
+    "url": "https://github.com/Vibe-coder-95/gemini-grammar-fix/raw/main/download/versions/GeminiGrammarFix_v4.0.exe",
+    "sha256": "b1662159479d6a895504c9888d265ec188b2c390b66b0a5358f924f35262a994",
+    "notes": "- Translate shortcut (Ctrl+Shift+T) and a Quick menu at the mouse (Ctrl+Shift+Space)\n- Your own custom styles, a personal dictionary and text snippets\n- Preview with changes highlighted before your text is replaced\n- \"Why?\" in History explains each correction\n- New Statistics page with a 14-day chart and your most common mistakes\n- Backup API key, offline notice, success sound and optional saved history\n- Light / Dark / Auto theme and the app in Arabic\n- Send feedback to the developer from inside the app",
+    "mandatory": false,
+    "published": "2026-12-19"
+  },
+  {
     "version": "3.9",
     "url": "https://github.com/Vibe-coder-95/gemini-grammar-fix/raw/main/download/versions/GeminiGrammarFix_v3.9.exe",
     "sha256": "68472521dbffcfc009628e6b22f226440ab623119f7873384641e296f641c2ec",
