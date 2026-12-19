@@ -121,11 +121,6 @@ The free tier is enough for normal daily use. The key belongs to you and is only
 3. The bubble shows *Fixing…*, then your text is replaced with the corrected version.
 4. Don't like the result? Press **`Ctrl + Z`** in that app to undo it.
 
-**Example (Professional style)**
-
-| Before | After |
-|---|---|
-| please find attach the revised IPA, we has include the approved variation for chiller pipe works and kindly confirm it's ok. | Please find attached the revised IPA. We have included the approved variation for the chiller pipe works. Kindly confirm it is OK. |
 
 ## Writing styles
 
