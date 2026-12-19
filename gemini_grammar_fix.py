@@ -35,7 +35,7 @@ except Exception:
 # ============================================================== constants
 APP_NAME = "GeminiGrammarFix"
 APP_TITLE = "Gemini Grammar Fix"
-VERSION = "3.7"
+VERSION = "3.8"
 CONFIG_DIR = Path(os.getenv("APPDATA", str(Path.home()))) / APP_NAME
 CONFIG_FILE = CONFIG_DIR / "config.json"
 LOG_FILE = CONFIG_DIR / "log.txt"
@@ -1742,9 +1742,9 @@ class App:
                                      border_width=1, border_color=CARD_BORDER, height=110,
                                      wrap="word", fg_color=("#F7F9FD", "#141824"))
         self.try_in.grid(row=0, column=0, sticky="nsew", padx=(0, 6))
-        self.try_in.insert("1.0", "please find attach the revised IPA, we has include the "
-                                  "approved variation for chiller pipe works and kindly "
-                                  "confirm it's ok.")
+        self.try_in.insert("1.0", "hi team, i wanted to let you know that the meeting have "
+                                  "been moved to friday. please bring you're updated reports "
+                                  "and let me know if their is any questions.")
         self.try_out = ctk.CTkTextbox(boxes, corner_radius=12, font=ctk.CTkFont(FONT, 13),
                                       border_width=1, border_color=CARD_BORDER, height=110,
                                       wrap="word", fg_color=("#EEF3FF", "#18203A"))
@@ -1916,6 +1916,10 @@ class App:
         self.refresh_history()
 
     # ------------------------------------------------------------ help
+    def open_github(self):
+        if RELEASES_PAGE:
+            webbrowser.open(RELEASES_PAGE)
+
     def build_help(self):
         page = ctk.CTkScrollableFrame(self.content, fg_color="transparent")
         page.grid_columnconfigure(0, weight=1)
@@ -1955,6 +1959,8 @@ class App:
         accent_button(r, "Check now", lambda: self.check_updates(manual=True),
                       width=130).pack(side="left")
         ghost_button(r, "Open log file", self.open_log, width=130).pack(side="left", padx=10)
+        if RELEASES_PAGE:
+            ghost_button(r, "GitHub page ↗", self.open_github, width=130).pack(side="left")
         ctk.CTkButton(r, text="Uninstall", fg_color="transparent", text_color=ERR,
                       hover_color=("#FDE8E8", "#3A1F24"), width=100, height=36,
                       corner_radius=12, command=self.confirm_uninstall).pack(side="right")
@@ -2452,6 +2458,8 @@ class App:
             pystray.MenuItem("Check for updates", lambda: self.ui(lambda: (
                 self.show_window(), self.check_updates(manual=True)))),
             pystray.MenuItem("Open log file", lambda: self.open_log()),
+            pystray.MenuItem("GitHub page", lambda: self.open_github(),
+                             visible=bool(RELEASES_PAGE)),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Quit", lambda: self.ui(self.quit)),
         )

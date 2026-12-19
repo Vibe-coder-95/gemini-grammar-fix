@@ -1,2 +1,2 @@
-- The project moved to the GitHub account Vibe-coder-95
-- New website address: https://vibe-coder-95.github.io/gemini-grammar-fix/
+- New "GitHub page" button in Help and in the tray menu: opens the project page, where you can download the app, star it or report a problem
+- New neutral sample text in the Try-it box on the Home page

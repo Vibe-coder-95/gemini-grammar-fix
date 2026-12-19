@@ -15,7 +15,7 @@ It works in Outlook, Word, Excel, Teams, Chrome, Edge, WhatsApp Desktop, Notepad
 <a href="CHANGELOG.md">Version history</a> ·
 <a href="https://vibe-coder-95.github.io/gemini-grammar-fix/privacy.html">Privacy policy</a>
 
-![Version](https://img.shields.io/badge/version-3.7-9B72F5?style=flat-square)
+![Version](https://img.shields.io/badge/version-3.8-9B72F5?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6?style=flat-square&logo=windows)
 ![AI](https://img.shields.io/badge/AI-Google%20Gemini-4C8DF6?style=flat-square&logo=googlegemini&logoColor=white)
 ![Price](https://img.shields.io/badge/price-free-22C55E?style=flat-square)
@@ -74,6 +74,7 @@ You never switch windows, copy and paste into a website, or install a browser ex
 | 🚀 | **Starts with Windows** | Runs quietly in the system tray from login. |
 | 🔄 | **Automatic updates** | Checks for new versions at start-up, every 30 minutes and whenever you open the window. |
 | 🔐 | **Secure key storage** | Your Gemini API key is kept in Windows Credential Manager, not in a text file. |
+| 🔗 | **GitHub page button** | Opens this project page from **Help** or the tray menu, to download the app, star it or report a problem. |
 | 🤖 | **Smart model choice** | Uses fast Gemini Flash models and switches automatically if a model is retired. |
 
 ## Screenshots
@@ -89,7 +90,7 @@ You never switch windows, copy and paste into a website, or install a browser ex
 </tr>
 <tr>
 <td><img src="docs/screenshots/sign-in.png" alt="Sign in with Google screen"><br><b>Sign-in:</b> one click with your Google account.</td>
-<td><img src="docs/screenshots/help.png" alt="Built-in help and troubleshooting"><br><b>Help:</b> built-in tips, troubleshooting and the log file.</td>
+<td><img src="docs/screenshots/help.png" alt="Built-in help and troubleshooting"><br><b>Help:</b> tips, troubleshooting, update check and a <b>GitHub page</b> button.</td>
 </tr>
 </table>
 
@@ -121,6 +122,11 @@ The free tier is enough for normal daily use. The key belongs to you and is only
 3. The bubble shows *Fixing…*, then your text is replaced with the corrected version.
 4. Don't like the result? Press **`Ctrl + Z`** in that app to undo it.
 
+**Example (Grammar style)**
+
+| Before | After |
+|---|---|
+| hi team, i wanted to let you know that the meeting have been moved to friday. please bring you're updated reports and let me know if their is any questions. | Hi team, I wanted to let you know that the meeting has been moved to Friday. Please bring your updated reports, and let me know if there are any questions. |
 
 ## Writing styles
 
@@ -252,6 +258,7 @@ To build the `.exe` and publish a release, see [PUBLISHING.md](PUBLISHING.md) (`
 
 Developed by **Mohamed Rijas** ([@Vibe-coder-95](https://github.com/Vibe-coder-95)) in Dubai, UAE.
 
+- In the app, click **Help → GitHub page ↗** (or right-click the tray icon → **GitHub page**) to come straight here.
 - 🐞 Found a bug or have an idea? [Open an issue](https://github.com/Vibe-coder-95/gemini-grammar-fix/issues).
 - ⭐ If it saves you time, **star the repo** so others can find it.
 - ✉️ Contact: rasakrijas95@gmail.com
