@@ -256,12 +256,12 @@ To build the `.exe` and publish a release, see [PUBLISHING.md](PUBLISHING.md) (`
 
 ## Author and support
 
-Developed by **Mohamed Rijas** ([@Vibe-coder-95](https://github.com/Vibe-coder-95)) in Dubai, UAE.
+Developed by  ([@Vibe-coder-95](https://github.com/Vibe-coder-95)) .
 
 - In the app, click **Help → GitHub page ↗** (or right-click the tray icon → **GitHub page**) to come straight here.
 - 🐞 Found a bug or have an idea? [Open an issue](https://github.com/Vibe-coder-95/gemini-grammar-fix/issues).
 - ⭐ If it saves you time, **star the repo** so others can find it.
-- ✉️ Contact: rasakrijas95@gmail.com
+- ✉️ Contact: -
 
 ---
 
