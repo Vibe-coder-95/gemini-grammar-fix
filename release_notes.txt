@@ -1,8 +1,6 @@
-- Translate shortcut (Ctrl+Shift+T) and a Quick menu at the mouse (Ctrl+Shift+Space)
-- Your own custom styles, a personal dictionary and text snippets
-- Preview with changes highlighted before your text is replaced
-- "Why?" in History explains each correction
-- New Statistics page with a 14-day chart and your most common mistakes
-- Backup API key, offline notice, success sound and optional saved history
-- Light / Dark / Auto theme and the app in Arabic
-- Send feedback to the developer from inside the app
+- New setup wizard: choose where to install, desktop and Start menu shortcuts, start with Windows
+- Proper uninstaller: listed in Windows Settings > Apps, with the option to keep or delete your settings
+- New Write shortcut (Ctrl+Alt+W): type a request like "write a resignation letter", select it, and Gemini writes it in place (also in the Quick menu)
+- Fixed: the app could fail to open again after changing the app language
+- Faster start-up: the window is built while the splash screen shows, with real progress
+- Fixed splash screen glitches and faster History page

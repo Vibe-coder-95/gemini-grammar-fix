@@ -35,7 +35,7 @@ except Exception:
 # ============================================================== constants
 APP_NAME = "GeminiGrammarFix"
 APP_TITLE = "Gemini Grammar Fix"
-VERSION = "4.0"
+VERSION = "4.1"
 CONFIG_DIR = Path(os.getenv("APPDATA", str(Path.home()))) / APP_NAME
 CONFIG_FILE = CONFIG_DIR / "config.json"
 HISTORY_FILE = CONFIG_DIR / "history.json"
@@ -66,6 +66,7 @@ DEFAULTS = {
     "hotkey": "ctrl+shift+g",
     "translate_hotkey": "ctrl+shift+t",
     "menu_hotkey": "ctrl+shift+space",
+    "write_hotkey": "ctrl+alt+w",
     "translate_to": "English",
     "custom_styles": [],        # [{"name": ..., "prompt": ...}]
     "dictionary": [],           # words/terms Gemini must never change
@@ -111,6 +112,21 @@ IS_WIN = sys.platform == "win32"
 UI_LANGS = {"English": "en", "العربية": "ar"}
 _UI_LANG = "en"
 AR_STRINGS = {
+    'Almost there…': 'أوشكنا على الانتهاء…',
+    'Counting your fixes…': 'جارٍ عدّ تصحيحاتك…',
+    'Getting your shortcuts ready…': 'جارٍ تجهيز الاختصارات…',
+    'Loading history…': 'جارٍ تحميل السجل…',
+    'Loading your settings…': 'جارٍ تحميل إعداداتك…',
+    'Preparing your workspace…': 'جارٍ تجهيز مساحة العمل…',
+    'Ready ✓': 'جاهز ✓',
+    'Starting up…': 'جارٍ البدء…',
+    'They work in every app. Leave Write, Translate or Quick menu empty to turn it off.': 'تعمل في كل التطبيقات. اترك الكتابة أو الترجمة أو القائمة السريعة فارغة لإيقافها.',
+    "Type what you need, for example 'write a resignation letter, 1 month notice, thank my manager', select it and press the Write shortcut (Ctrl+Alt+W). Gemini writes the full text and puts it in place of your request. Missing details appear as [placeholders].": 'اكتب ما تحتاجه، مثل «اكتب خطاب استقالة، إشعار شهر، أشكر مديري»، ثم حدّده واضغط اختصار الكتابة (Ctrl+Alt+W). يكتب Gemini النص كاملًا ويضعه مكان طلبك. التفاصيل الناقصة تظهر بين [أقواس].',
+    'Write': 'كتابة',
+    'Write from a request': 'الكتابة من طلب',
+    'Write from my request': 'اكتب من طلبي',
+    'Writing it for you…': 'جارٍ الكتابة لك…',
+    'Written ✓': 'تمت الكتابة ✓',
 'Why was this changed?': 'لماذا تم هذا التغيير؟',
 'Asking Gemini…': 'جارٍ سؤال Gemini…',
 'Send feedback': 'إرسال ملاحظات',
@@ -470,14 +486,16 @@ def set_api_key(cfg: dict, key: str) -> None:
     cfg["api_key_plain"] = key  # fallback if Credential Manager is unavailable
 
 
-def set_startup(enabled: bool) -> None:
+def set_startup(enabled: bool, exe=None) -> None:
     if not IS_WIN:
         return
     import winreg
     run_key = r"Software\Microsoft\Windows\CurrentVersion\Run"
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, run_key, 0, winreg.KEY_SET_VALUE) as k:
         if enabled:
-            if getattr(sys, "frozen", False):
+            if exe:
+                cmd = f'"{exe}" --tray'
+            elif getattr(sys, "frozen", False):
                 cmd = f'"{sys.executable}" --tray'
             else:
                 pyw = Path(sys.executable).with_name("pythonw.exe")
@@ -527,8 +545,17 @@ def remove_old_versions_from_startup() -> None:
 def single_instance_guard():
     if not IS_WIN:
         return None
-    handle = ctypes.windll.kernel32.CreateMutexW(None, False, f"Local\\{APP_NAME}Mutex")
-    if ctypes.windll.kernel32.GetLastError() == 183:
+    k32 = ctypes.windll.kernel32
+    handle = k32.CreateMutexW(None, False, f"Local\\{APP_NAME}Mutex")
+    # after a restart/update the old copy may still be closing - wait for it quietly
+    tries = 60 if ("--wait-pid" in sys.argv or "--restarted" in sys.argv
+                   or "--updated" in sys.argv) else 0
+    while tries and k32.GetLastError() == 183:
+        k32.CloseHandle(handle)
+        time.sleep(0.5)
+        tries -= 1
+        handle = k32.CreateMutexW(None, False, f"Local\\{APP_NAME}Mutex")
+    if k32.GetLastError() == 183:
         log(f"second copy started ({' '.join(sys.argv[1:])}) - already running")
         ctypes.windll.user32.MessageBoxW(
             0, "Gemini Grammar Fix is already running.\nLook for its icon in the system tray "
@@ -1017,6 +1044,21 @@ ready to send. {mode}
 Do not invent facts, dates or promises; where a detail is needed, use a placeholder
 like [date]. Output ONLY the reply text - no quotes, no tags, no explanations."""
 
+WRITE_PROMPT = """You are a writing assistant inside a desktop tool.
+The selected text inside <text> tags is a REQUEST describing something to write - for
+example "write a resignation letter", "email to my landlord asking to fix the AC",
+"apology message for missing the meeting", "LinkedIn post about my new job".
+
+Task: write the complete text the request asks for, ready to use as it is.
+Rules:
+- Use every detail given in the request (names, dates, reasons, tone, length).
+- For details that are missing, use short placeholders in square brackets, like
+  [Your Name], [Company Name], [Date]. Never invent facts.
+- Write in the same language as the request, unless it asks for another language.
+- Match the format: letters and emails get a greeting and sign-off; posts and messages
+  don't. Keep it natural and appropriately concise.
+- Output ONLY the finished text - no title, no quotes, no tags, no explanations."""
+
 EXPLAIN_PROMPT = """You are a friendly English teacher. Compare the ORIGINAL text with the
 CORRECTED text and explain the main corrections so the writer learns from them.
 Write at most 6 short bullet points. Each bullet: the mistake -> the fix: a one-line
@@ -1066,6 +1108,8 @@ def build_system(action: str, cfg: dict, style: str = None) -> str:
         return TRANSLATE_PROMPT.format(lang=cfg.get("translate_to", "English")) + rule
     if action == "reply":
         return REPLY_PROMPT.format(mode="Keep it professional and friendly.") + rule
+    if action == "write":
+        return WRITE_PROMPT + rule
     return SYSTEM_PROMPT.format(mode=instruction) + rule
 
 
@@ -1464,6 +1508,13 @@ def handle_command_line() -> None:
         except (ValueError, IndexError):
             pass
 
+    if "--uninstall" in args:
+        try:
+            run_uninstall(args)
+        except Exception as e:
+            log(f"uninstall failed: {e!r}")
+        sys.exit(0)
+
     if "--apply-update" in args:            # we are the NEW exe, replace the old one
         target = Path(args[args.index("--apply-update") + 1])
         for _ in range(60):
@@ -1483,9 +1534,16 @@ def handle_command_line() -> None:
         launch(target, "--updated")
         sys.exit(0)
 
-    # first run from Downloads etc. -> install into the user's profile
-    if (FROZEN and IS_WIN and "--no-install" not in args
-            and Path(sys.executable).resolve() != INSTALLED_EXE.resolve()):
+    # run from Downloads etc. -> the setup wizard installs (or updates) the app
+    if FROZEN and IS_WIN and "--no-install" not in args and not is_installed_copy():
+        try:
+            result = SetupWizard().run()
+            log(f"setup wizard: {result}")
+            sys.exit(0)
+        except SystemExit:
+            raise
+        except Exception as e:
+            log(f"setup wizard failed, falling back to quick install: {e!r}")
         try:
             INSTALL_DIR.mkdir(parents=True, exist_ok=True)
             for _ in range(20):
@@ -1503,6 +1561,708 @@ def handle_command_line() -> None:
             raise
         except Exception as e:
             log(f"install failed, running in place: {e!r}")
+
+
+# ============================================================== setup & uninstall
+UNINSTALL_KEY = rf"Software\Microsoft\Windows\CurrentVersion\Uninstall\{APP_NAME}"
+APP_SIZE_MB = 20
+
+
+def _reg_get(name: str):
+    if not IS_WIN:
+        return None
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY) as k:
+            return winreg.QueryValueEx(k, name)[0]
+    except OSError:
+        return None
+
+
+def installed_location():
+    """Folder of the installed copy (from the Windows Apps list), if any."""
+    loc = _reg_get("InstallLocation")
+    if loc and (Path(loc) / f"{APP_NAME}.exe").exists():
+        return Path(loc)
+    if INSTALLED_EXE.exists():
+        return INSTALL_DIR
+    return None
+
+
+def is_installed_copy() -> bool:
+    if not FROZEN:
+        return True
+    here = Path(sys.executable).resolve().parent
+    loc = installed_location()
+    return here == INSTALL_DIR.resolve() or (loc is not None and here == loc.resolve())
+
+
+def register_uninstall(install_dir: Path, exe: Path) -> None:
+    """Adds the app to Windows Settings > Apps (Installed apps), with an Uninstall button."""
+    if not IS_WIN:
+        return
+    import winreg
+    with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY, 0,
+                            winreg.KEY_SET_VALUE) as k:
+        for name, value in (("DisplayName", APP_TITLE), ("DisplayVersion", VERSION),
+                            ("Publisher", "Vibe_coder"), ("DisplayIcon", f'"{exe}",0'),
+                            ("InstallLocation", str(install_dir)),
+                            ("UninstallString", f'"{exe}" --uninstall'),
+                            ("QuietUninstallString", f'"{exe}" --uninstall'),
+                            ("URLInfoAbout", RELEASES_PAGE or ""),
+                            ("HelpLink", RELEASES_PAGE or ""),
+                            ("InstallDate", time.strftime("%Y%m%d"))):
+            winreg.SetValueEx(k, name, 0, winreg.REG_SZ, value)
+        for name, value in (("NoModify", 1), ("NoRepair", 1),
+                            ("EstimatedSize", APP_SIZE_MB * 1024)):
+            winreg.SetValueEx(k, name, 0, winreg.REG_DWORD, value)
+
+
+def unregister_uninstall() -> None:
+    if not IS_WIN:
+        return
+    import winreg
+    try:
+        winreg.DeleteKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY)
+    except OSError:
+        pass
+
+
+def kill_other_copies(exe: Path) -> int:
+    """Close running copies of the app at this path (never this process). Returns count."""
+    if not IS_WIN:
+        return 0
+    from ctypes import wintypes
+    k32 = ctypes.windll.kernel32
+
+    class PE(ctypes.Structure):
+        _fields_ = [("dwSize", wintypes.DWORD), ("cntUsage", wintypes.DWORD),
+                    ("th32ProcessID", wintypes.DWORD), ("th32DefaultHeapID", ctypes.c_void_p),
+                    ("th32ModuleID", wintypes.DWORD), ("cntThreads", wintypes.DWORD),
+                    ("th32ParentProcessID", wintypes.DWORD), ("pcPriClassBase", ctypes.c_long),
+                    ("dwFlags", wintypes.DWORD), ("szExeFile", ctypes.c_wchar * 260)]
+
+    k32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    snap = k32.CreateToolhelp32Snapshot(0x2, 0)
+    target = str(exe).lower()
+    me, killed = os.getpid(), 0
+    entry = PE()
+    entry.dwSize = ctypes.sizeof(PE)
+    ok = k32.Process32FirstW(snap, ctypes.byref(entry))
+    while ok:
+        pid = entry.th32ProcessID
+        if pid != me and entry.szExeFile.lower() == exe.name.lower():
+            h = k32.OpenProcess(0x1000 | 0x0001 | 0x00100000, False, pid)
+            if h:
+                buf = ctypes.create_unicode_buffer(1024)
+                size = wintypes.DWORD(1024)
+                if (k32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(size))
+                        and buf.value.lower() == target):
+                    k32.TerminateProcess(h, 0)
+                    k32.WaitForSingleObject(h, 5000)
+                    killed += 1
+                k32.CloseHandle(h)
+        ok = k32.Process32NextW(snap, ctypes.byref(entry))
+    k32.CloseHandle(snap)
+    if killed:
+        log(f"closed {killed} running copy/copies of {exe}")
+        time.sleep(0.6)
+    return killed
+
+
+def free_space_gb(path: Path) -> float:
+    p = Path(path)
+    while not p.exists() and p.parent != p:
+        p = p.parent
+    try:
+        return shutil.disk_usage(p).free / 1e9
+    except OSError:
+        return 0.0
+
+
+class _Wizard:
+    """Shared look for the setup and uninstall windows."""
+    W, H = 700, 540
+
+    def __init__(self, title, banner_title, banner_sub):
+        ctk.set_appearance_mode("dark")
+        self.root = ctk.CTk(fg_color=BG)
+        self.root.title(title)
+        sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
+        self.root.geometry(f"{self.W}x{self.H}+{(sw - self.W) // 2}+{(sh - self.H) // 3}")
+        self.root.resizable(False, False)
+        try:
+            self.root.iconbitmap(resource_path("app.ico"))
+        except Exception:
+            pass
+        self.banner = AnimatedBanner(self.root, 132, banner_title, banner_sub, f"v{VERSION}")
+        self.banner.pack(fill="x")
+        foot = ctk.CTkFrame(self.root, fg_color=SIDEBAR, corner_radius=0, height=68)
+        foot.pack(fill="x", side="bottom")          # packed before the body so it keeps
+        foot.pack_propagate(False)                  # its space
+        self.body = ctk.CTkFrame(self.root, fg_color="transparent")
+        self.body.pack(fill="both", expand=True, padx=26, pady=(16, 0))
+        self.dots = ctk.CTkFrame(foot, fg_color="transparent")
+        self.dots.pack(side="left", padx=24)
+        self.next_btn = accent_button(foot, "Next  →", lambda: None, width=130, height=40)
+        self.next_btn.pack(side="right", padx=(8, 22), pady=14)
+        self.back_btn = ghost_button(foot, "←  Back", lambda: None, width=100, height=40)
+        self.back_btn.pack(side="right", pady=14)
+        self.cancel_btn = ctk.CTkButton(foot, text="Cancel", fg_color="transparent",
+                                        text_color=MUTED, hover_color=("#D5DCEE", "#222838"),
+                                        width=80, height=40, corner_radius=12,
+                                        command=self.cancel)
+        self.cancel_btn.pack(side="right", padx=8, pady=14)
+        self.q = queue.Queue()
+        self.root.protocol("WM_DELETE_WINDOW", self.cancel)
+        self.root.after(40, self._poll)
+        self.result = None
+
+    def _poll(self):
+        try:
+            while True:
+                self.q.get_nowait()()
+        except queue.Empty:
+            pass
+        try:
+            self.root.after(40, self._poll)
+        except tk.TclError:
+            pass
+
+    def ui(self, fn):
+        self.q.put(fn)
+
+    def set_dots(self, n, total):
+        for w in self.dots.winfo_children():
+            w.destroy()
+        colors = RAINBOW
+        for i in range(total):
+            ctk.CTkFrame(self.dots, width=26 if i == n else 10, height=10, corner_radius=5,
+                         fg_color=colors[i % 6] if i <= n else CARD_BORDER).pack(
+                side="left", padx=3)
+
+    def clear(self):
+        for w in self.body.winfo_children():
+            w.destroy()
+
+    def buttons(self, back=None, next_text="Next  →", next_cmd=None, cancel=True,
+                next_color=None):
+        if back:
+            self.back_btn.configure(command=back)
+            self.back_btn.pack(side="right", pady=14, after=self.next_btn)
+        else:
+            self.back_btn.pack_forget()
+        self.next_btn.configure(text=next_text, command=next_cmd or (lambda: None),
+                                state="normal" if next_cmd else "disabled")
+        if next_color:
+            self.next_btn.configure(fg_color=next_color, hover_color=next_color)
+        if cancel:
+            self.cancel_btn.pack(side="right", padx=8, pady=14,
+                                 after=self.back_btn if back else self.next_btn)
+        else:
+            self.cancel_btn.pack_forget()
+
+    def feature(self, master, icon, color, title, text):
+        r = ctk.CTkFrame(master, fg_color="transparent")
+        r.pack(fill="x", pady=3)
+        badge = ctk.CTkFrame(r, width=38, height=38, corner_radius=12, fg_color=color)
+        badge.pack(side="left")
+        badge.pack_propagate(False)
+        ctk.CTkLabel(badge, text=icon, text_color="white",
+                     font=ctk.CTkFont(FONT, 16, "bold")).pack(expand=True)
+        t = ctk.CTkFrame(r, fg_color="transparent")
+        t.pack(side="left", padx=12, fill="x", expand=True)
+        ctk.CTkLabel(t, text=title, font=ctk.CTkFont(FONT, 14, "bold"), text_color=TEXT,
+                     anchor="w").pack(fill="x")
+        ctk.CTkLabel(t, text=text, font=ctk.CTkFont(FONT, 12), text_color=MUTED,
+                     anchor="w", justify="left").pack(fill="x")
+
+    def progress_rows(self, steps):
+        self.step_lbls = []
+        for s in steps:
+            lbl = ctk.CTkLabel(self.body, text="○   " + s, font=ctk.CTkFont(FONT, 13),
+                               text_color=MUTED, anchor="w")
+            lbl.pack(fill="x", pady=2)
+            self.step_lbls.append((lbl, s))
+
+    def mark_step(self, i, state="done"):
+        lbl, s = self.step_lbls[i]
+        icon, color = {"run": ("◌", BLUE), "done": ("✓", OK), "err": ("✕", ERR)}[state]
+        lbl.configure(text=f"{icon}   {s}", text_color=color if state != "done" else TEXT)
+
+    def big_check(self, master, ok=True):
+        cv = tk.Canvas(master, width=96, height=96, highlightthickness=0, bd=0,
+                       bg=BG[1])
+        cv.pack(pady=(4, 6))
+        color = OK if ok else ERR
+
+        def anim(step=0):
+            cv.delete("all")
+            k = min(1.0, step / 14)
+            k = 1 - (1 - k) ** 3
+            r = 40 * k
+            cv.create_oval(48 - r, 48 - r, 48 + r, 48 + r, fill=color, outline="")
+            if step >= 10:
+                if ok:
+                    cv.create_line(30, 50, 43, 63, 68, 35, fill="white", width=7,
+                                   capstyle="round", joinstyle="round")
+                else:
+                    cv.create_line(34, 34, 62, 62, fill="white", width=7, capstyle="round")
+                    cv.create_line(62, 34, 34, 62, fill="white", width=7, capstyle="round")
+            if step < 16:
+                cv.after(22, lambda: anim(step + 1))
+        anim()
+
+    def cancel(self):
+        self.result = "cancel"
+        self.root.destroy()
+
+    def run(self):
+        self.root.mainloop()
+        return self.result
+
+
+class SetupWizard(_Wizard):
+    def __init__(self):
+        super().__init__(f"{APP_TITLE} Setup", "Welcome to Gemini Grammar Fix",
+                         f"Version {VERSION} · fix, write and translate text in any app")
+        self.existing = installed_location()
+        self.old_version = _reg_get("DisplayVersion")
+        default = self.existing or INSTALL_DIR
+        self.loc = tk.StringVar(value=str(default))
+        self.opt = {k: tk.BooleanVar(value=True) for k in ("desktop", "startmenu", "startup",
+                                                           "launch")}
+        self.target = None
+        self.page_welcome()
+
+    # ---- pages
+    def page_welcome(self):
+        self.clear()
+        self.set_dots(0, 4)
+        self.banner.title, self.banner.subtitle = ("Welcome to Gemini Grammar Fix",
+                                                   f"Version {VERSION} · fix, write and "
+                                                   "translate text in any app")
+        self.banner.redraw()
+        if self.existing:
+            pill = ctk.CTkFrame(self.body, fg_color=("#E6EEFF", "#1C2744"), corner_radius=12)
+            pill.pack(fill="x", pady=(0, 10))
+            if self.old_version == VERSION:
+                what = "This version is already installed. Setup will repair it."
+            elif self.old_version:
+                what = f"Version {self.old_version} is installed. Setup will update it to {VERSION}."
+            else:
+                what = f"An earlier version is installed. Setup will update it to {VERSION}."
+            ctk.CTkLabel(pill, text="ⓘ  " + what + "  Your settings and keys are kept.",
+                         font=ctk.CTkFont(FONT, 12, "bold"), text_color=BLUE, anchor="w",
+                         wraplength=600, justify="left").pack(fill="x", padx=14, pady=9)
+        self.feature(self.body, "⌨", BLUE, "Fix grammar anywhere",
+                     "Select text in any app and press Ctrl+Shift+G.")
+        self.feature(self.body, "✍", "#F2994A", "Write from a short request",
+                     "Type 'write a resignation letter', select it, press Ctrl+Alt+W.")
+        self.feature(self.body, "⇄", "#22C1A6", "Translate into 20+ languages",
+                     "Ctrl+Shift+T translates the selection in place.")
+        self.feature(self.body, "▤", PINK, "Styles, statistics and history",
+                     "Your own writing styles, a dictionary, snippets and more.")
+        ctk.CTkLabel(self.body, text="Installs for your Windows account only · no administrator "
+                     f"rights needed · about {APP_SIZE_MB} MB", font=ctk.CTkFont(FONT, 11),
+                     text_color=MUTED).pack(anchor="w", pady=(10, 0))
+        self.buttons(next_cmd=self.page_options)
+
+    def page_options(self):
+        self.clear()
+        self.set_dots(1, 4)
+        self.banner.title, self.banner.subtitle = ("Choose your options",
+                                                   "Where to install and how to start it")
+        self.banner.redraw()
+        ctk.CTkLabel(self.body, text="Install location", font=ctk.CTkFont(FONT, 13, "bold"),
+                     text_color=TEXT).pack(anchor="w")
+        r = ctk.CTkFrame(self.body, fg_color="transparent")
+        r.pack(fill="x", pady=(6, 2))
+        self.loc_entry = ctk.CTkEntry(r, textvariable=self.loc, height=38, corner_radius=10,
+                                      font=ctk.CTkFont(FONT, 13))
+        self.loc_entry.pack(side="left", fill="x", expand=True)
+        ghost_button(r, "Browse…", self.browse, width=100, height=38).pack(side="left",
+                                                                            padx=(8, 0))
+        self.space_lbl = ctk.CTkLabel(self.body, text="", font=ctk.CTkFont(FONT, 11),
+                                      text_color=MUTED, anchor="w")
+        self.space_lbl.pack(fill="x")
+        self.loc.trace_add("write", lambda *a: self.update_space())
+        self.update_space()
+        box = card(self.body, "Shortcuts & start-up")
+        box.pack(fill="x", pady=(14, 0))
+        for key, text in (("desktop", "Create a desktop shortcut"),
+                          ("startmenu", "Add to the Start menu"),
+                          ("startup", "Start automatically when I sign in to Windows"),
+                          ("launch", "Open Gemini Grammar Fix when setup finishes")):
+            ctk.CTkCheckBox(box, text=text, variable=self.opt[key], onvalue=True,
+                            offvalue=False, font=ctk.CTkFont(FONT, 13), text_color=TEXT,
+                            fg_color=PURPLE, hover_color="#8A60E6", corner_radius=6).pack(
+                anchor="w", padx=18, pady=5)
+        ctk.CTkFrame(box, height=8, fg_color="transparent").pack()
+        self.err_lbl = ctk.CTkLabel(self.body, text="", text_color=ERR,
+                                    font=ctk.CTkFont(FONT, 12, "bold"), anchor="w",
+                                    wraplength=620, justify="left")
+        self.err_lbl.pack(fill="x", pady=(6, 0))
+        self.buttons(back=self.page_welcome,
+                     next_text="Update  ✓" if self.existing else "Install  ✓",
+                     next_cmd=self.start_install)
+
+    def browse(self):
+        from tkinter import filedialog
+        d = filedialog.askdirectory(parent=self.root, title="Choose a folder",
+                                    initialdir=str(Path(self.loc.get()).parent))
+        if d:
+            p = Path(d)
+            if p.name.lower() != APP_NAME.lower():
+                p = p / APP_NAME
+            self.loc.set(str(p))
+
+    def update_space(self):
+        try:
+            free = free_space_gb(Path(self.loc.get().strip() or "."))
+            self.space_lbl.configure(text=f"Space needed: {APP_SIZE_MB} MB  ·  "
+                                          f"Free on this drive: {free:,.1f} GB")
+        except Exception:
+            pass
+
+    def start_install(self):
+        raw = self.loc.get().strip().strip('"')
+        if not raw or not Path(raw).is_absolute():
+            self.err_lbl.configure(text="Please choose a full folder path, for example "
+                                        f"{INSTALL_DIR}")
+            return
+        target_dir = Path(raw)
+        try:
+            target_dir.mkdir(parents=True, exist_ok=True)
+            probe = target_dir / ".write_test"
+            probe.write_text("ok")
+            probe.unlink()
+        except OSError:
+            self.err_lbl.configure(text="Setup can't write to that folder. Pick a folder in "
+                                        "your user profile (no administrator rights needed), "
+                                        "for example the default one.")
+            return
+        self.target_dir = target_dir
+        self.page_installing()
+
+    def page_installing(self):
+        self.clear()
+        self.set_dots(2, 4)
+        self.banner.title, self.banner.subtitle = ("Installing…", "This takes a few seconds")
+        self.banner.redraw()
+        self.status = ctk.CTkLabel(self.body, text="Getting ready…",
+                                   font=ctk.CTkFont(FONT, 15, "bold"), text_color=TEXT,
+                                   anchor="w")
+        self.status.pack(fill="x")
+        self.bar = ctk.CTkProgressBar(self.body, height=14, corner_radius=7,
+                                      progress_color=PURPLE)
+        self.bar.pack(fill="x", pady=(10, 16))
+        self.bar.set(0)
+        self.progress_rows(["Closing the running app (if open)", "Copying files",
+                            "Creating shortcuts", "Setting up start-up",
+                            "Adding to Windows' list of installed apps"])
+        self.buttons(next_text="Installing…", cancel=False)
+        threading.Thread(target=self.do_install, daemon=True).start()
+
+    def do_install(self):
+        o = {k: v.get() for k, v in self.opt.items()}
+        exe = self.target_dir / f"{APP_NAME}.exe"
+        steps = iter(range(5))
+
+        def step(text, p):
+            i = next(steps)
+            self.ui(lambda: (self.mark_step(i, "run"), self.status.configure(text=text),
+                             self.bar.set(p)))
+            return i
+
+        try:
+            i = step("Closing the running app…", 0.05)
+            kill_other_copies(exe)
+            if self.existing and self.existing.resolve() != self.target_dir.resolve():
+                kill_other_copies(self.existing / f"{APP_NAME}.exe")
+            self.ui(lambda i=i: self.mark_step(i))
+
+            i = step("Copying files…", 0.12)
+            src = Path(sys.executable)
+            total = max(1, src.stat().st_size)
+            tmp = exe.with_suffix(".new")
+            for attempt in range(30):
+                try:
+                    done = 0
+                    with open(src, "rb") as fi, open(tmp, "wb") as fo:
+                        while True:
+                            chunk = fi.read(512 * 1024)
+                            if not chunk:
+                                break
+                            fo.write(chunk)
+                            done += len(chunk)
+                            self.ui(lambda d=done: self.bar.set(0.12 + 0.55 * d / total))
+                    os.replace(tmp, exe)
+                    break
+                except OSError:
+                    time.sleep(0.3)
+            else:
+                raise OSError("the app file is in use - close Gemini Grammar Fix and retry")
+            self.ui(lambda i=i: self.mark_step(i))
+
+            i = step("Creating shortcuts…", 0.72)
+            lnk_desk = desktop_dir() / f"{APP_TITLE}.lnk"
+            lnk_menu = start_menu_dir() / f"{APP_TITLE}.lnk"
+            for want, lnk in ((o["desktop"], lnk_desk), (o["startmenu"], lnk_menu)):
+                if want:
+                    make_shortcut(lnk, exe)
+                else:
+                    try:
+                        lnk.unlink()
+                    except OSError:
+                        pass
+            self.ui(lambda i=i: self.mark_step(i))
+
+            i = step("Setting up start-up…", 0.86)
+            set_startup(o["startup"], exe=exe)
+            self._save_startup_choice(o["startup"])
+            self.ui(lambda i=i: self.mark_step(i))
+
+            i = step("Adding to installed apps…", 0.94)
+            register_uninstall(self.target_dir, exe)
+            if self.existing and self.existing.resolve() != self.target_dir.resolve():
+                old = self.existing / f"{APP_NAME}.exe"
+                try:
+                    old.unlink()
+                    self.existing.rmdir()
+                except OSError:
+                    pass
+            self.ui(lambda i=i: self.mark_step(i))
+            log(f"setup: installed v{VERSION} to {exe} ({o})")
+            self.installed_exe = exe
+            self.ui(lambda: (self.bar.set(1.0), self.root.after(450, self.page_done)))
+        except Exception as e:
+            log(f"setup failed: {e!r}")
+            msg = str(e)
+            self.ui(lambda: self.page_error(msg))
+
+    @staticmethod
+    def _save_startup_choice(on: bool):
+        try:
+            cfg = load_config()
+            cfg["startup"] = bool(on)
+            save_config(cfg)
+        except Exception:
+            pass
+
+    def page_error(self, msg):
+        self.clear()
+        self.set_dots(2, 4)
+        self.banner.title, self.banner.subtitle = "Something went wrong", "Nothing was broken"
+        self.banner.redraw()
+        self.big_check(self.body, ok=False)
+        ctk.CTkLabel(self.body, text=f"Setup couldn't finish: {msg}",
+                     font=ctk.CTkFont(FONT, 13), text_color=TEXT, wraplength=600,
+                     justify="center").pack(pady=6)
+        self.buttons(back=self.page_options, next_text="Try again",
+                     next_cmd=self.start_install)
+
+    def page_done(self):
+        self.clear()
+        self.set_dots(3, 4)
+        self.banner.title, self.banner.subtitle = ("You're all set!",
+                                                   f"Gemini Grammar Fix {VERSION} is installed")
+        self.banner.redraw()
+        self.big_check(self.body)
+        for tip in ("Select text anywhere and press  Ctrl + Shift + G  to fix it",
+                    "Type a request and press  Ctrl + Alt + W  to have it written for you",
+                    "The app lives in the tray, near the clock"):
+            ctk.CTkLabel(self.body, text="•  " + tip, font=ctk.CTkFont(FONT, 13),
+                         text_color=TEXT).pack(pady=2)
+        self.buttons(next_text="Finish  ✓", next_cmd=self.finish, cancel=False)
+
+    def finish(self):
+        self.result = "installed"
+        launch_it = self.opt["launch"].get()
+        exe = self.installed_exe
+        self.root.destroy()
+        if launch_it:
+            launch(exe, "--installed")
+
+    def cancel(self):
+        if getattr(self, "installed_exe", None) or (hasattr(self, "bar") and
+                                                    self.next_btn.cget("text") ==
+                                                    "Installing…"):
+            return
+        super().cancel()
+
+
+class UninstallWizard(_Wizard):
+    def __init__(self, target_dir: Path, from_app: bool):
+        super().__init__(f"Uninstall {APP_TITLE}", "Uninstall Gemini Grammar Fix",
+                         "We're sorry to see you go")
+        self.target_dir, self.from_app = target_dir, from_app
+        self.delete_data = tk.BooleanVar(value=False)
+        self.page_confirm()
+
+    def page_confirm(self):
+        self.clear()
+        self.set_dots(0, 3)
+        ctk.CTkLabel(self.body, text="This removes the app, its shortcuts and its start-up "
+                     "entry from this PC.", font=ctk.CTkFont(FONT, 14), text_color=TEXT,
+                     anchor="w", wraplength=640, justify="left").pack(fill="x")
+        ctk.CTkLabel(self.body, text=f"Location: {self.target_dir}", font=ctk.CTkFont(FONT, 11),
+                     text_color=MUTED, anchor="w").pack(fill="x", pady=(2, 10))
+        box = card(self.body)
+        box.pack(fill="x")
+        ctk.CTkCheckBox(box, text="Also delete my settings, history, statistics and saved API "
+                        "keys", variable=self.delete_data, onvalue=True, offvalue=False,
+                        font=ctk.CTkFont(FONT, 13), text_color=TEXT, fg_color=ERR,
+                        hover_color="#E05252", corner_radius=6).pack(anchor="w", padx=16,
+                                                                     pady=(14, 2))
+        ctk.CTkLabel(box, text="Leave it unticked to keep them for next time you install.",
+                     font=ctk.CTkFont(FONT, 11), text_color=MUTED).pack(anchor="w", padx=50,
+                                                                       pady=(0, 12))
+        ctk.CTkLabel(self.body, text="Why are you uninstalling? (optional - helps the "
+                     "developer)", font=ctk.CTkFont(FONT, 12), text_color=MUTED,
+                     anchor="w").pack(fill="x", pady=(14, 4))
+        self.why = ctk.CTkTextbox(self.body, height=70, corner_radius=10, border_width=1,
+                                  border_color=CARD_BORDER, font=ctk.CTkFont(FONT, 13),
+                                  fg_color=("#F7F9FD", "#141824"))
+        self.why.pack(fill="x")
+        self.buttons(next_text="Uninstall", next_cmd=self.page_removing, next_color=ERR)
+
+    def page_removing(self):
+        why = self.why.get("1.0", "end-1c").strip()
+        self.clear()
+        self.set_dots(1, 3)
+        self.banner.title, self.banner.subtitle = "Uninstalling…", "Just a moment"
+        self.banner.redraw()
+        self.status = ctk.CTkLabel(self.body, text="", font=ctk.CTkFont(FONT, 15, "bold"),
+                                   text_color=TEXT, anchor="w")
+        self.status.pack(fill="x")
+        self.bar = ctk.CTkProgressBar(self.body, height=14, corner_radius=7,
+                                      progress_color=ERR)
+        self.bar.pack(fill="x", pady=(10, 16))
+        self.bar.set(0)
+        steps = ["Closing the app", "Removing shortcuts and start-up",
+                 "Removing the app files", "Removing it from installed apps"]
+        if self.delete_data.get():
+            steps.append("Deleting your settings and keys")
+        self.progress_rows(steps)
+        self.buttons(next_text="Removing…", cancel=False)
+        threading.Thread(target=self.do_remove, args=(why, self.delete_data.get()),
+                         daemon=True).start()
+
+    def do_remove(self, why, delete_data):
+        exe = self.target_dir / f"{APP_NAME}.exe"
+        n = len(self.step_lbls)
+
+        def mark(i, text):
+            self.ui(lambda: (self.mark_step(i, "run"), self.status.configure(text=text),
+                             self.bar.set((i + 0.5) / n)))
+
+        def done(i):
+            self.ui(lambda: self.mark_step(i))
+
+        if why:
+            firebase_send("POST", "feedback", {"text": ("[uninstall] " + why)[:2000],
+                                               "v": VERSION, "time": {".sv": "timestamp"}})
+        mark(0, "Closing the app…")
+        kill_other_copies(exe)
+        done(0)
+        mark(1, "Removing shortcuts…")
+        try:
+            set_startup(False)
+        except Exception:
+            pass
+        for lnk in (start_menu_dir() / f"{APP_TITLE}.lnk", desktop_dir() / f"{APP_TITLE}.lnk"):
+            try:
+                lnk.unlink()
+            except OSError:
+                pass
+        done(1)
+        mark(2, "Removing the app files…")
+        for _ in range(20):
+            try:
+                if exe.exists():
+                    exe.unlink()
+                break
+            except OSError:
+                time.sleep(0.3)
+        for leftover in (exe.with_suffix(".new"),):
+            try:
+                leftover.unlink()
+            except OSError:
+                pass
+        try:
+            self.target_dir.rmdir()          # only if empty - never removes other files
+        except OSError:
+            pass
+        done(2)
+        mark(3, "Removing from installed apps…")
+        unregister_uninstall()
+        done(3)
+        if delete_data:
+            mark(4, "Deleting your settings…")
+            for user in ("gemini_api_key", "gemini_api_key_2"):
+                try:
+                    if keyring:
+                        keyring.delete_password(APP_NAME, user)
+                except Exception:
+                    pass
+            shutil.rmtree(CONFIG_DIR, ignore_errors=True)
+            done(4)
+        else:
+            log("uninstalled (settings kept)")
+        self.ui(lambda: (self.bar.set(1.0), self.root.after(400, self.page_done)))
+
+    def page_done(self):
+        self.clear()
+        self.set_dots(2, 3)
+        self.banner.title, self.banner.subtitle = ("Uninstalled", "Thanks for using "
+                                                   "Gemini Grammar Fix")
+        self.banner.redraw()
+        self.big_check(self.body)
+        ctk.CTkLabel(self.body, text="Gemini Grammar Fix has been removed from this PC.",
+                     font=ctk.CTkFont(FONT, 14), text_color=TEXT).pack(pady=4)
+        if RELEASES_PAGE:
+            ghost_button(self.body, "Reinstall any time from GitHub ↗",
+                         lambda: webbrowser.open(RELEASES_PAGE), width=260).pack(pady=8)
+        self.buttons(next_text="Close", next_cmd=self.close_done, cancel=False)
+
+    def close_done(self):
+        self.result = "removed"
+        self.root.destroy()
+
+    def cancel(self):
+        if hasattr(self, "bar"):
+            return                                     # can't stop half-way
+        self.result = "cancel"
+        self.root.destroy()
+        if self.from_app:
+            exe = self.target_dir / f"{APP_NAME}.exe"
+            if exe.exists():
+                launch(exe)
+
+
+def run_uninstall(args) -> None:
+    """--uninstall: from the installed copy, hand over to a temporary copy (a running exe
+    can't delete itself), which shows the uninstall wizard."""
+    from_app = "--from-app" in args
+    if "--target" in args:
+        target_dir = Path(args[args.index("--target") + 1])
+    else:
+        target_dir = Path(sys.executable).resolve().parent if FROZEN else INSTALL_DIR
+    here = Path(sys.executable).resolve()
+    if FROZEN and here.parent == target_dir.resolve():
+        tmp = Path(os.getenv("TEMP", str(Path.home()))) / f"{APP_NAME}-uninstall.exe"
+        copy_exe(here, tmp)
+        extra = ["--from-app"] if from_app else []
+        launch(tmp, "--uninstall", "--target", str(target_dir), "--wait-pid",
+               str(os.getpid()), *extra)
+        return
+    result = UninstallWizard(target_dir, from_app).run()
+    log(f"uninstall wizard: {result}")
+    if FROZEN and IS_WIN and here.parent != target_dir.resolve():
+        # delete this temporary copy once it has closed
+        subprocess.Popen(["cmd", "/c", f'ping 127.0.0.1 -n 3 >nul & del /f /q "{here}"'],
+                         creationflags=NO_WINDOW | DETACHED)
 
 
 class UpdateDialog(ctk.CTkToplevel):
@@ -1619,6 +2379,11 @@ class MessageDialog(ctk.CTkToplevel):
                 side="right", padx=8)
         self.lift()
         self.focus_force()
+
+
+def messagebox_yes_no(parent, title, text) -> bool:
+    from tkinter import messagebox
+    return messagebox.askyesno(title, text, parent=parent)
 
 
 def uninstall_app(app) -> None:
@@ -2046,7 +2811,8 @@ class QuickMenu(ctk.CTkToplevel):
         self.attributes("-topmost", True)
         self.closed = False
         cfg = app.cfg
-        items = [("✨", f"{T('Fix')} ({cfg['mode']})", "fix", None)]
+        items = [("✨", f"{T('Fix')} ({cfg['mode']})", "fix", None),
+                 ("✍", T("Write from my request"), "write", None)]
         for name in all_styles(cfg):
             if name != cfg["mode"]:
                 items.append(("✎", T(name), "style", name))
@@ -2331,7 +3097,8 @@ class FeedbackDialog(ctk.CTkToplevel):
 
 
 class App:
-    def __init__(self, start_hidden: bool):
+    def __init__(self, start_hidden: bool, progress=None):
+        self._progress = progress or (lambda p, text: None)
         self.cfg = load_config()
         set_ui_language(self.cfg.get("ui_lang", "English"))
         self.enabled = True
@@ -2342,7 +3109,8 @@ class App:
         self.fixed_count = 0
         self.hotkeys = {"hotkey": GlobalHotkey(self.on_hotkey, 0xB00B),
                         "translate_hotkey": GlobalHotkey(self.on_translate_hotkey, 0xB00C),
-                        "menu_hotkey": GlobalHotkey(self.on_menu_hotkey, 0xB00D)}
+                        "menu_hotkey": GlobalHotkey(self.on_menu_hotkey, 0xB00D),
+                        "write_hotkey": GlobalHotkey(self.on_write_hotkey, 0xB00E)}
         self.hotkey = self.hotkeys["hotkey"]
         self.msg_timers = {}
         self.last_update_check = time.time()     # the first automatic check runs at 8 s
@@ -2353,6 +3121,10 @@ class App:
 
         ctk.set_appearance_mode(self.cfg["theme"])
         self.root = ctk.CTk(fg_color=BG)
+        if progress:
+            # built invisibly behind the splash, shown when ready (CustomTkinter may
+            # re-show a withdrawn window while it styles the title bar, so use alpha)
+            self.root.attributes("-alpha", 0.0)
         self.root.title(APP_TITLE)
         self.root.geometry("900x640")
         self.root.minsize(820, 600)
@@ -2377,6 +3149,13 @@ class App:
                 set_startup(True)
             except Exception:
                 pass
+        if FROZEN and IS_WIN and _reg_get("DisplayVersion") != VERSION:
+            try:
+                register_uninstall(Path(sys.executable).resolve().parent,
+                                   Path(sys.executable).resolve())
+            except Exception as e:
+                log(f"apps-list entry not updated: {e!r}")
+        self._progress(0.9, T("Getting your shortcuts ready…"))
         self.start_tray()
         self.root.after(30, self.process_ui_queue)
         self.root.after(800, self.pulse_status)
@@ -2395,6 +3174,8 @@ class App:
             self.toast("Paste your free Gemini API key to get started.", "info")
         elif start_hidden and ok:
             self.root.withdraw()
+        self.should_start_hidden = bool(start_hidden and ok and self.gate is None
+                                        and get_api_key(self.cfg))
         log(f"started v{VERSION}, model {self.cfg['model']}, exe {sys.executable}")
         if start_hidden and self.gate is None:
             hk = pretty_hotkey(self.cfg["hotkey"])
@@ -2484,13 +3265,15 @@ class App:
         self.content.grid(row=0, column=1, sticky="nsew", padx=22, pady=(20, 8))
         self.content.grid_columnconfigure(0, weight=1)
         self.content.grid_rowconfigure(0, weight=1)
-        self.pages = {
-            "home": self.build_home(),
-            "settings": self.build_settings(),
-            "history": self.build_history(),
-            "stats": self.build_stats(),
-            "help": self.build_help(),
-        }
+        self.pages = {}
+        for name, builder, p, text in (
+                ("home", self.build_home, 0.30, T("Preparing your workspace…")),
+                ("settings", self.build_settings, 0.55, T("Loading your settings…")),
+                ("history", self.build_history, 0.65, T("Loading history…")),
+                ("stats", self.build_stats, 0.72, T("Counting your fixes…")),
+                ("help", self.build_help, 0.80, T("Almost there…"))):
+            self.pages[name] = builder()
+            self._progress(p, text)
         # status bar
         self.statusbar = ctk.CTkLabel(self.root, text="", anchor="w", height=26,
                                       font=ctk.CTkFont(FONT, 12), text_color=MUTED)
@@ -2562,13 +3345,14 @@ class App:
         chips = ctk.CTkFrame(page, fg_color="transparent")
         chips.grid(row=2, column=0, columnspan=3, sticky="ew", pady=(12, 0))
         self.chip_lbls = {}
-        for name, label, color in (("hotkey", "Fix", BLUE), ("translate_hotkey", "Translate",
-                                   "#22C1A6"), ("menu_hotkey", "Quick menu", PINK)):
+        for name, label, color in (("hotkey", "Fix", BLUE), ("write_hotkey", "Write",
+                                   "#F2994A"), ("translate_hotkey", "Translate", "#22C1A6"),
+                                   ("menu_hotkey", "Quick menu", PINK)):
             f = ctk.CTkFrame(chips, fg_color=color, corner_radius=12)
-            f.pack(side="left", padx=(0, 8))
+            f.pack(side="left", padx=(0, 6))
             lbl = ctk.CTkLabel(f, text="", text_color="white",
-                               font=ctk.CTkFont(FONT, 12, "bold"))
-            lbl.pack(padx=12, pady=4)
+                               font=ctk.CTkFont(FONT, 11, "bold"))
+            lbl.pack(padx=9, pady=3)
             self.chip_lbls[name] = (lbl, T(label))
         self.refresh_chips()
 
@@ -2700,12 +3484,12 @@ class App:
 
         # shortcuts
         h = card(page, T("Keyboard shortcuts"),
-                 T("They work in every app. Leave Translate or Quick menu empty to turn "
-                   "it off."))
+                 T("They work in every app. Leave Write, Translate or Quick menu empty to "
+                   "turn it off."))
         h.grid(row=next(row), column=0, sticky="ew", pady=6)
         self.hk_entries, self.rec_btns = {}, {}
-        for name, label in (("hotkey", "Fix grammar"), ("translate_hotkey", "Translate"),
-                            ("menu_hotkey", "Quick menu")):
+        for name, label in (("hotkey", "Fix grammar"), ("write_hotkey", "Write"),
+                            ("translate_hotkey", "Translate"), ("menu_hotkey", "Quick menu")):
             r = ctk.CTkFrame(h, fg_color="transparent")
             r.pack(fill="x", padx=18, pady=(8, 0))
             ctk.CTkLabel(r, text=T(label), font=ctk.CTkFont(FONT, 13), text_color=TEXT,
@@ -2816,7 +3600,12 @@ class App:
         self.hist_frame.grid_columnconfigure(0, weight=1)
         return page
 
-    def refresh_history(self):
+    def refresh_history(self, force=False):
+        sig = (len(self.history), self.history[-1]["time"] if self.history else "",
+               self.cfg.get("keep_history"))
+        if not force and sig == getattr(self, "_hist_sig", None):
+            return
+        self._hist_sig = sig
         self.hist_note.configure(text=T("Saved on this PC (last 100).") if
                                  self.cfg.get("keep_history") else
                                  T("This session only - nothing is saved to disk."))
@@ -2829,8 +3618,8 @@ class App:
                          font=ctk.CTkFont(FONT, 14), text_color=MUTED).grid(pady=60)
             return
         labels = {"fix": "Fix", "style": "Style", "translate": "Translate",
-                  "reply": "Reply", "snippet": "Snippet"}
-        for i, h in enumerate(list(reversed(self.history))[:60]):
+                  "reply": "Reply", "snippet": "Snippet", "write": "Write"}
+        for i, h in enumerate(list(reversed(self.history))[:30]):
             c = card(self.hist_frame)
             c.grid(row=i, column=0, sticky="ew", pady=5, padx=(0, 6))
             top = ctk.CTkFrame(c, fg_color="transparent")
@@ -2855,7 +3644,7 @@ class App:
         self.history.clear()
         if self.cfg.get("keep_history"):
             save_history(self.history)
-        self.refresh_history()
+        self.refresh_history(force=True)
 
     def add_history(self, item):
         self.history.append(item)
@@ -2906,7 +3695,7 @@ class App:
                    if d >= time.strftime("%Y-%m-%d", time.localtime(time.time() - 6 * 86400)))
         acts = st.get("actions", {})
         names = {"fix": "Fix", "style": "Style", "translate": "Translate", "reply": "Reply",
-                 "snippet": "Snippet"}
+                 "snippet": "Snippet", "write": "Write"}
         fav = max(acts, key=acts.get) if acts else None
         self.stat_tiles["total"].configure(text=f"{st.get('total', 0):,}")
         self.stat_tiles["words"].configure(text=f"{st.get('words', 0):,}")
@@ -2982,6 +3771,10 @@ class App:
             ("How to use", "1. Select text in any app (Outlook, Word, Teams, Chrome, Excel "
              "cell edit…).\n2. Press your shortcut.\n3. A bubble shows 'Fixing…' near the "
              "mouse, then your text is replaced. Ctrl+Z in that app undoes it."),
+            ("Write from a request", "Type what you need, for example 'write a resignation "
+             "letter, 1 month notice, thank my manager', select it and press the Write "
+             "shortcut (Ctrl+Alt+W). Gemini writes the full text and puts it in place of "
+             "your request. Missing details appear as [placeholders]."),
             ("Translate and Quick menu", "Translate shortcut: translates the selected text "
              "into the language chosen in Settings and pastes it in place.\nQuick menu "
              "shortcut: opens a small menu at the mouse - fix, change the style, translate, "
@@ -3090,7 +3883,7 @@ class App:
     def start_extra_hotkeys(self):
         """Translate + Quick menu shortcuts. Returns a list of problems."""
         problems = []
-        for name in ("translate_hotkey", "menu_hotkey"):
+        for name in ("translate_hotkey", "menu_hotkey", "write_hotkey"):
             hk = self.cfg.get(name) or ""
             if not hk:
                 self.hotkeys[name].stop()
@@ -3297,7 +4090,7 @@ class App:
         words = [w.strip() for w in self.dict_box.get("1.0", "end-1c").splitlines()
                  if w.strip()][:200]
         lang_changed = self.ui_lang_seg.get() != self.cfg.get("ui_lang", "English")
-        self.cfg.update(model=model, hotkey=new["hotkey"],
+        self.cfg.update(model=model, hotkey=new["hotkey"], write_hotkey=new["write_hotkey"],
                         translate_hotkey=new["translate_hotkey"],
                         menu_hotkey=new["menu_hotkey"],
                         translate_to=self.lang_box.get().strip() or "English",
@@ -3337,7 +4130,7 @@ class App:
             self.root.after(600, self.restart_app)
 
     def restart_app(self):
-        args = ["--wait-pid", str(os.getpid())]
+        args = ["--wait-pid", str(os.getpid()), "--restarted"]
         try:
             if FROZEN:
                 launch(sys.executable, *args)
@@ -3399,6 +4192,10 @@ class App:
     def on_translate_hotkey(self):
         if self.can_start():
             threading.Thread(target=self.run_action, args=("translate",), daemon=True).start()
+
+    def on_write_hotkey(self):
+        if self.can_start():
+            threading.Thread(target=self.run_action, args=("write",), daemon=True).start()
 
     def on_menu_hotkey(self):
         if not self.can_start():
@@ -3470,11 +4267,12 @@ class App:
             result, kind = snippet, "snippet"
         else:
             kind = "style" if action == "style" else action
-            system = build_system("translate" if action == "translate" else
-                                  "reply" if action == "reply" else "fix",
+            system = build_system(action if action in ("translate", "reply", "write") else
+                                  "fix",
                                   self.cfg, arg if action == "style" else None)
             self.set_tray_busy(True)
-            self.bubble("busy", {"translate": T("Translating…"), "reply": T("Writing a reply…")
+            self.bubble("busy", {"translate": T("Translating…"), "reply": T("Writing a reply…"),
+                                 "write": T("Writing it for you…")
                                  }.get(action, T("Fixing with Gemini…")))
             try:
                 result = self.call_ai(selected, system)
@@ -3518,7 +4316,8 @@ class App:
         send_combo(VK_CONTROL, ord("V"))
         log("pasted")
         same = result.strip() == selected.strip()
-        msg = {"translate": T("Translated ✓"), "snippet": T("Snippet inserted ✓")}.get(
+        msg = {"translate": T("Translated ✓"), "snippet": T("Snippet inserted ✓"),
+               "write": T("Written ✓")}.get(
             kind, T("Already correct ✓") if same else T("Corrected ✓"))
         self.bubble("ok", msg)
         self.after_success(kind, title, selected, result, original,
@@ -3725,23 +4524,18 @@ class App:
         self.notify(f"Update {manifest['version']} is available")
 
     def confirm_uninstall(self):
-        d = ctk.CTkToplevel(self.root, fg_color=CARD)
-        d.title("Uninstall")
-        d.geometry(f"420x190+{(d.winfo_screenwidth() - 420) // 2}+"
-                   f"{(d.winfo_screenheight() - 190) // 3}")
-        d.resizable(False, False)
-        d.attributes("-topmost", True)
-        ctk.CTkLabel(d, text="Remove Gemini Grammar Fix?", font=ctk.CTkFont(FONT, 16, "bold"),
-                     text_color=TEXT).pack(anchor="w", padx=22, pady=(20, 4))
-        ctk.CTkLabel(d, text="This deletes the app, its settings, shortcuts and your saved "
-                     "API key from this PC.", font=ctk.CTkFont(FONT, 12), text_color=MUTED,
-                     wraplength=370, justify="left").pack(anchor="w", padx=22)
-        row = ctk.CTkFrame(d, fg_color="transparent")
-        row.pack(fill="x", side="bottom", padx=22, pady=18)
-        ctk.CTkButton(row, text="Uninstall", fg_color=ERR, hover_color="#C93434", width=120,
-                      height=38, corner_radius=12, command=lambda: uninstall_app(self)
-                      ).pack(side="right")
-        ghost_button(row, "Cancel", d.destroy, width=90, height=38).pack(side="right", padx=8)
+        """Hand over to the uninstall wizard (it can delete the app's files)."""
+        if FROZEN and IS_WIN:
+            try:
+                launch(sys.executable, "--uninstall", "--from-app")
+            except Exception as e:
+                log(f"couldn't start the uninstaller: {e!r}")
+                return
+            self.quit()
+            return
+        if messagebox_yes_no(self.root, "Uninstall", "Remove the app's settings, shortcuts "
+                             "and saved API key from this PC?"):
+            uninstall_app(self)
 
     # ------------------------------------------------------------ tray
     def start_tray(self):
@@ -3816,6 +4610,10 @@ class App:
         self.root.after(30, self.process_ui_queue)
 
     def show_window(self):
+        try:
+            self.root.attributes("-alpha", 1.0)
+        except Exception:
+            pass
         self.root.deiconify()
         self.root.lift()
         self.root.focus_force()
@@ -3852,7 +4650,7 @@ class SplashScreen:
     STEPS = ["Starting up…", "Connecting to Gemini…", "Getting your shortcut ready…",
              "Ready ✓"]
 
-    def __init__(self, min_seconds: float = 2.4):
+    def __init__(self, min_seconds: float = 1.6):
         import math, random
         self.math = math
         self.t0 = time.time()
@@ -3978,8 +4776,29 @@ class SplashScreen:
         self.frame = 0
         self.done = False
         self.progress = 0.0
+        self.target = 0.0
+        self.status_text = T(self.STEPS[0])
         self.root.deiconify()
         self._tick()
+        self.pump(0.25)                      # fade in before the heavy work starts
+
+    def pump(self, seconds: float = 0.0):
+        """Keep the animation running for a moment (no mainloop is used)."""
+        end = time.time() + seconds
+        while True:
+            try:
+                self.root.update()
+            except tk.TclError:
+                return
+            if time.time() >= end:
+                return
+            time.sleep(0.015)
+
+    def step(self, p: float, text: str):
+        """Called by the app while it builds: real progress + a few animation frames."""
+        self.target = max(self.target, min(1.0, p))
+        self.status_text = text
+        self.pump(0.04)
 
     def _pill(self, x1, y1, x2, y2):
         r = (y2 - y1) / 2
@@ -4007,7 +4826,8 @@ class SplashScreen:
             bg.alpha_composite(lg, (cx - lg.width // 2, cy - lg.height // 2))
             bg = bg.convert("RGB")
         frame = Image.composite(bg, self.keybg, self.mask)
-        self.bg_photo = ImageTk.PhotoImage(frame)
+        # master= matters: the main window (a second Tk) is built while this runs
+        self.bg_photo = ImageTk.PhotoImage(frame, master=self.root)
         self.cv.itemconfigure(self.bg_id, image=self.bg_photo)
         # sparkles drift up and twinkle
         for s in self.sparks:
@@ -4024,32 +4844,28 @@ class SplashScreen:
             if t > 0.45 + n * 0.35:
                 self.cv.itemconfigure(pill, state="normal")
                 self.cv.itemconfigure(tid, state="normal")
-        # progress (eases towards the target; reaches 100% at min_seconds)
-        target = min(1.0, t / self.min_seconds)
-        self.progress += (target - self.progress) * 0.18
+        # progress eases towards the real build progress (set by step())
+        target = max(self.target, min(0.25, t / 2.0))
+        self.progress += (target - self.progress) * 0.22
         p = self.progress
         x2 = self.bx0 + max(12, (self.bx1 - self.bx0) * p)
         self.cv.coords(self.bar, *self._pill(self.bx0, self.by0, x2, self.by1))
         r = (self.by1 - self.by0)
         self.cv.coords(self.shine, x2 - r * 1.1, self.by0 - r * 0.6, x2 + r * 0.1,
                        self.by1 + r * 0.6)
-        step = min(len(self.STEPS) - 1, int(p * (len(self.STEPS) - 1) + 0.15))
-        self.cv.itemconfigure(self.status, text=self.STEPS[step])
+        self.cv.itemconfigure(self.status, text=self.status_text)
         # fade in
         if t < 0.35:
             self.root.attributes("-alpha", t / 0.35)
         else:
             self.root.attributes("-alpha", 1.0)
-        if t >= self.min_seconds + 0.25:
-            self.root.quit()
-            return
         self.root.after(33, self._tick)
 
-    def run(self):
-        self.root.mainloop()
-
     def close(self):
-        """Fade out and destroy (called once the main window is ready)."""
+        """Finish the bar, respect the minimum time, then fade out and destroy."""
+        self.target, self.status_text = 1.0, T(self.STEPS[-1])
+        left = self.min_seconds - (time.time() - self.t0)
+        self.pump(max(0.35, left))
         self.done = True
         try:
             for a in range(10, -1, -2):
@@ -4067,9 +4883,8 @@ def show_splash():
     if "--tray" in sys.argv or "--no-splash" in sys.argv:
         return None
     try:
-        sp = SplashScreen()
-        sp.run()
-        return sp
+        set_ui_language(load_config().get("ui_lang", "English"))
+        return SplashScreen()
     except Exception as e:
         log(f"splash failed: {e!r}")
         return None
@@ -4081,15 +4896,22 @@ if __name__ == "__main__":
     try:
         splash = show_splash()
         tk._default_root = None          # the main window becomes Tk's default root
-        app = App(start_hidden="--tray" in sys.argv)
+        app = App(start_hidden="--tray" in sys.argv,
+                  progress=splash.step if splash else None)
         if splash:
-            splash.close()
             try:
-                app.root.lift()
-                app.root.focus_force()
+                app.root.update_idletasks()      # lay the window out before it appears
             except Exception:
                 pass
+            splash.close()
+            if app.should_start_hidden:
+                app.root.withdraw()
+                app.root.attributes("-alpha", 1.0)
+            else:
+                app.show_window()
         app.run()
+        log("exited")
+        os._exit(0)          # never linger in the background holding the single-copy lock
     except Exception as exc:
         import traceback
         log("CRASH:\n" + traceback.format_exc())
