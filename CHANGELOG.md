@@ -4,6 +4,18 @@
 
 Older versions are kept here in case you need to go back. Installed apps update themselves automatically.
 
+## v4.2 - 2026-12-20
+
+[Download v4.2](https://github.com/Vibe-coder-95/gemini-grammar-fix/raw/main/download/versions/GeminiGrammarFix_v4.2.exe) · SHA-256: `0f1d5652080791ae9ec49963cb2130749952f8619602cf08770444e00b8a033c`
+
+- Brand-new "Aurora Glass" look: glass sidebar, colourful home banner with your shortcuts, live status, model and today's-fixes cards
+- Redesigned Try it box: switch between Fix, Write and Translate, with changes highlighted in green
+- New two-column Settings with big style buttons, clearer keys and shortcut sections
+- New Statistics: 7/14/30-day chart, time saved, your most common mistakes and a usage chart
+- Cleaner preview window (Before / After), quick menu, status bubble, splash screen and setup wizard
+- Faster start-up: only the Home page is built at launch, the other pages are prepared in the background
+- Fixed: restarting the app (e.g. after a language change) could leave an old copy running
+
 ## v4.1 - 2026-12-20
 
 [Download v4.1](https://github.com/Vibe-coder-95/gemini-grammar-fix/raw/main/download/versions/GeminiGrammarFix_v4.1.exe) · SHA-256: `59b1d813ddf7a5dfcf7ee7750dc8e49ce0137ba442307a9c851df40dde0ba347`
