@@ -35,7 +35,7 @@ except Exception:
 # ============================================================== constants
 APP_NAME = "GeminiGrammarFix"
 APP_TITLE = "Gemini Grammar Fix"
-VERSION = "4.1"
+VERSION = "4.2"
 CONFIG_DIR = Path(os.getenv("APPDATA", str(Path.home()))) / APP_NAME
 CONFIG_FILE = CONFIG_DIR / "config.json"
 HISTORY_FILE = CONFIG_DIR / "history.json"
@@ -96,14 +96,20 @@ Rules:
 - Output ONLY the corrected text - no quotes, no tags, no markdown, no explanations."""
 
 # palette (light, dark)
-BLUE, PURPLE, PINK = "#4C8DF6", "#9B72F5", "#D96570"
-OK, WARN, ERR = "#22C55E", "#F59E0B", "#EF4444"
-BG = ("#EEF1F8", "#0F1117")
-SIDEBAR = ("#E3E8F4", "#151823")
-CARD = ("#FFFFFF", "#1B1F2C")
-CARD_BORDER = ("#D6DCEB", "#2A3042")
-TEXT = ("#111827", "#E8ECF5")
-MUTED = ("#5B6478", "#8C95AB")
+# "Aurora Glass" palette: deep night ground, violet + teal accents, warm amber highlights
+BLUE, PURPLE, PINK = "#5B8CFF", "#7C6CF6", "#F2A3AE"
+TEAL, AMBER = "#21C7B4", "#F7B267"
+OK, WARN, ERR = "#34D399", "#F7B267", "#F87171"
+BG = ("#F3F4FA", "#0A0D18")
+SIDEBAR = ("#E9EBF6", "#11152A")
+CARD = ("#FFFFFF", "#141932")
+CARD_BORDER = ("#DADDEE", "#232947")
+FIELD = ("#F5F6FB", "#0C1022")
+TEXT = ("#141832", "#E9ECF8")
+MUTED = ("#5F6788", "#8C95B4")
+SUBTLE = ("#3B4266", "#C4CAE0")
+ACTIVE_FILL = ("#E4E0FF", "#262158")
+HOVER = ("#E4E7F4", "#1B2140")
 FONT = "Segoe UI"
 IS_WIN = sys.platform == "win32"
 
@@ -112,6 +118,43 @@ IS_WIN = sys.platform == "win32"
 UI_LANGS = {"English": "en", "العربية": "ar"}
 _UI_LANG = "en"
 AR_STRINGS = {
+    '14 days': '14 يومًا',
+    '30 days': '30 يومًا',
+    '7 days': '7 أيام',
+    'Backup key (optional)': 'مفتاح احتياطي (اختياري)',
+    'Clipboard wait': 'انتظار الحافظة',
+    'Connected': 'متصل',
+    'Dictionary & snippets': 'القاموس والمقتطفات',
+    'Fix, write and translate in every app': 'صحّح واكتب وترجم في كل تطبيق',
+    'Fixes per day': 'التصحيحات يوميًا',
+    'Gemini API keys': 'مفاتيح Gemini API',
+    'Good afternoon': 'مساء الخير',
+    'Good evening': 'مساء الخير',
+    'Good morning': 'صباح الخير',
+    'How you use it': 'كيف تستخدمه',
+    'Main key': 'المفتاح الرئيسي',
+    'Model': 'النموذج',
+    'Not tested': 'لم يُختبر',
+    'Paste text to test your key and style': 'الصق نصًا لاختبار المفتاح والأسلوب',
+    'Perfect writing, in every app.': 'كتابة مثالية، في كل تطبيق.',
+    'Press Save to apply your changes': 'اضغط حفظ لتطبيق التغييرات',
+    'Problem': 'مشكلة',
+    'Restarts the app to apply': 'يُعاد تشغيل التطبيق للتطبيق',
+    'Result': 'النتيجة',
+    'Select text anywhere and press a shortcut. Gemini fixes, writes or translates it right where it is.': 'حدّد نصًا في أي مكان واضغط اختصارًا. يصحّحه Gemini أو يكتبه أو يترجمه في مكانه.',
+    'Snippets - one per line as  ;code = text  (\\n = new line)': 'المقتطفات - واحد في كل سطر بصيغة  ;رمز = نص  (\\n = سطر جديد)',
+    'Test': 'اختبار',
+    'Words Gemini must never change - one per line': 'كلمات يجب ألا يغيّرها Gemini - واحدة في كل سطر',
+    'Write it': 'اكتبه',
+    'Writing style': 'أسلوب الكتابة',
+    'Your styles': 'أساليبك',
+    'Your styles - one per line as  Name: instruction': 'أساليبك - واحد في كل سطر بصيغة  الاسم: التعليمات',
+    'Your text': 'نصك',
+    'actions': 'إجراءات',
+    'changes found': 'تغييرات',
+    'corrections': 'تصحيحات',
+    'shortcuts ready': 'اختصارات جاهزة',
+    'vs yesterday': 'مقارنة بالأمس',
     'Almost there…': 'أوشكنا على الانتهاء…',
     'Counting your fixes…': 'جارٍ عدّ تصحيحاتك…',
     'Getting your shortcuts ready…': 'جارٍ تجهيز الاختصارات…',
@@ -589,7 +632,7 @@ def pretty_hotkey(hk: str) -> str:
     return " + ".join(p.capitalize() if len(p) > 1 else p.upper() for p in hk.split("+"))
 
 
-def brand_image(size=64, colors=(BLUE, PURPLE), star=True) -> Image.Image:
+def brand_image(size=64, colors=(PURPLE, TEAL), star=True) -> Image.Image:
     """Rounded square with a diagonal gradient and a 4-point sparkle."""
     s = size * 4
     grad = Image.new("RGBA", (s, s))
@@ -1172,13 +1215,13 @@ class Overlay:
         self.spin_job = self.hide_job = None
         s, w, h = self.s, self.w, self.h
         dark = ctk.get_appearance_mode() == "Dark"
-        bg, fg = ("#1B1F2C", "#F3F5FA") if dark else ("#FFFFFF", "#111827")
-        color = {"busy": BLUE, "ok": OK, "err": ERR, "info": PURPLE}[state]
+        bg, fg = ("#161A2E", "#F1F3FB") if dark else ("#FFFFFF", "#141832")
+        color = {"busy": "#A99CFF", "ok": OK, "err": ERR, "info": PURPLE}[state]
         self.c.delete("all")
         self._pill(2, 2, w - 2, h - 2, h / 2, fill=bg, outline=color, width=max(2, int(2 * s)))
         cx, cy, r = h / 2 + 2, h / 2, 11 * s
         if state == "busy":
-            self.c.create_oval(cx - r, cy - r, cx + r, cy + r, outline="#3A4260",
+            self.c.create_oval(cx - r, cy - r, cx + r, cy + r, outline="#2E3456",
                                width=int(3 * s))
             self.arc = self.c.create_arc(cx - r, cy - r, cx + r, cy + r, start=0, extent=100,
                                          style="arc", outline=color, width=int(3 * s))
@@ -1282,11 +1325,11 @@ class GradientBanner(tk.Canvas):
 
 
 def card(master, title=None, subtitle=None):
-    f = ctk.CTkFrame(master, corner_radius=18, fg_color=CARD, border_width=1,
+    f = ctk.CTkFrame(master, corner_radius=20, fg_color=CARD, border_width=1,
                      border_color=CARD_BORDER)
     if title:
         ctk.CTkLabel(f, text=title, font=ctk.CTkFont(FONT, 15, "bold"), text_color=TEXT
-                     ).pack(anchor="w", padx=18, pady=(14, 0))
+                     ).pack(anchor="w", padx=20, pady=(16, 0))
     if subtitle:
         ctk.CTkLabel(f, text=subtitle, font=ctk.CTkFont(FONT, 12), text_color=MUTED,
                      justify="left", anchor="w", wraplength=520
@@ -1296,15 +1339,30 @@ def card(master, title=None, subtitle=None):
 
 def accent_button(master, text, command, width=140, height=36):
     return ctk.CTkButton(master, text=text, command=command, width=width, height=height,
-                         corner_radius=12, fg_color=BLUE, hover_color="#3B76DB",
-                         font=ctk.CTkFont(FONT, 13, "bold"))
+                         corner_radius=14, fg_color=PURPLE, hover_color="#6A5AE8",
+                         text_color="white", font=ctk.CTkFont(FONT, 13, "bold"))
 
 
 def ghost_button(master, text, command, width=110, height=36):
     return ctk.CTkButton(master, text=text, command=command, width=width, height=height,
-                         corner_radius=12, fg_color="transparent", border_width=1,
+                         corner_radius=14, fg_color="transparent", border_width=1,
                          border_color=CARD_BORDER, text_color=TEXT,
-                         hover_color=("#E6EAF4", "#262B3B"), font=ctk.CTkFont(FONT, 13))
+                         hover_color=HOVER, font=ctk.CTkFont(FONT, 13))
+
+
+def pill(master, text, fg, text_color, size=11):
+    """Small rounded tag (style, language, status)."""
+    f = ctk.CTkFrame(master, fg_color=fg, corner_radius=10)
+    lbl = ctk.CTkLabel(f, text=text, text_color=text_color, height=20,
+                       font=ctk.CTkFont(FONT, size, "bold"))
+    lbl.pack(padx=9, pady=1)
+    f.label = lbl
+    return f
+
+
+def section_label(master, text, color=None):
+    return ctk.CTkLabel(master, text=text.upper(), font=ctk.CTkFont(FONT, 10, "bold"),
+                        text_color=color or MUTED)
 
 
 # ============================================================== install & update
@@ -1680,9 +1738,24 @@ def free_space_gb(path: Path) -> float:
         return 0.0
 
 
+class _Header:
+    """Keeps the wizards' old banner API (title, subtitle, redraw) for the new header."""
+
+    def __init__(self, title_lbl, sub_lbl, title, subtitle):
+        self.t, self.s = title_lbl, sub_lbl
+        self.title, self.subtitle = title, subtitle
+        self.redraw()
+
+    def redraw(self):
+        self.t.configure(text=self.title)
+        self.s.configure(text=self.subtitle)
+
+
 class _Wizard:
-    """Shared look for the setup and uninstall windows."""
-    W, H = 700, 540
+    """Shared look for the setup and uninstall windows: a gradient step rail on the left,
+    the page on the right."""
+    W, H = 780, 560
+    STEP_NAMES = ["Welcome", "Options", "Install", "Done"]
 
     def __init__(self, title, banner_title, banner_sub):
         ctk.set_appearance_mode("dark")
@@ -1695,28 +1768,95 @@ class _Wizard:
             self.root.iconbitmap(resource_path("app.ico"))
         except Exception:
             pass
-        self.banner = AnimatedBanner(self.root, 132, banner_title, banner_sub, f"v{VERSION}")
-        self.banner.pack(fill="x")
-        foot = ctk.CTkFrame(self.root, fg_color=SIDEBAR, corner_radius=0, height=68)
+        # left rail
+        self.rail = tk.Canvas(self.root, width=230, height=self.H, highlightthickness=0, bd=0)
+        self.rail.pack(side="left", fill="y")
+        self._rail_bg()
+        right = ctk.CTkFrame(self.root, fg_color="transparent")
+        right.pack(side="left", fill="both", expand=True)
+        foot = ctk.CTkFrame(right, fg_color="transparent", height=76)
         foot.pack(fill="x", side="bottom")          # packed before the body so it keeps
         foot.pack_propagate(False)                  # its space
-        self.body = ctk.CTkFrame(self.root, fg_color="transparent")
-        self.body.pack(fill="both", expand=True, padx=26, pady=(16, 0))
-        self.dots = ctk.CTkFrame(foot, fg_color="transparent")
-        self.dots.pack(side="left", padx=24)
-        self.next_btn = accent_button(foot, "Next  →", lambda: None, width=130, height=40)
-        self.next_btn.pack(side="right", padx=(8, 22), pady=14)
-        self.back_btn = ghost_button(foot, "←  Back", lambda: None, width=100, height=40)
-        self.back_btn.pack(side="right", pady=14)
+        hdr = ctk.CTkFrame(right, fg_color="transparent")
+        hdr.pack(fill="x", padx=32, pady=(30, 0))
+        tl = ctk.CTkLabel(hdr, text="", font=ctk.CTkFont(FONT, 24, "bold"), text_color=TEXT,
+                          anchor="w")
+        tl.pack(fill="x")
+        sl = ctk.CTkLabel(hdr, text="", font=ctk.CTkFont(FONT, 12), text_color=MUTED,
+                          anchor="w")
+        sl.pack(fill="x")
+        self.banner = _Header(tl, sl, banner_title, banner_sub)
+        self.body = ctk.CTkFrame(right, fg_color="transparent")
+        self.body.pack(fill="both", expand=True, padx=32, pady=(18, 0))
+        self.dots = None
+        self.next_btn = accent_button(foot, "Next  →", lambda: None, width=130, height=44)
+        self.next_btn.pack(side="right", padx=(8, 30), pady=16)
+        self.back_btn = ghost_button(foot, "←  Back", lambda: None, width=100, height=44)
+        self.back_btn.pack(side="right", pady=16)
         self.cancel_btn = ctk.CTkButton(foot, text="Cancel", fg_color="transparent",
-                                        text_color=MUTED, hover_color=("#D5DCEE", "#222838"),
-                                        width=80, height=40, corner_radius=12,
+                                        text_color=MUTED, hover_color=HOVER,
+                                        width=80, height=44, corner_radius=12,
                                         command=self.cancel)
-        self.cancel_btn.pack(side="right", padx=8, pady=14)
+        self.cancel_btn.pack(side="right", padx=8, pady=16)
         self.q = queue.Queue()
         self.root.protocol("WM_DELETE_WINDOW", self.cancel)
         self.root.after(40, self._poll)
         self.result = None
+
+    def _rail_bg(self):
+        from PIL import ImageFilter
+        w, h = 230, self.H
+        top, bot = _hex("#2B2366"), _hex("#14374A")
+        img = Image.new("RGB", (w, h))
+        dr = ImageDraw.Draw(img)
+        for y in range(h):
+            k = y / h
+            dr.line((0, y, w, y), fill=tuple(int(top[i] + (bot[i] - top[i]) * k)
+                                              for i in range(3)))
+        glow = Image.new("L", (w, h), 0)
+        ImageDraw.Draw(glow).ellipse((-90, h - 240, 200, h + 40), fill=110)
+        glow = glow.filter(ImageFilter.GaussianBlur(50))
+        img.paste((33, 199, 180), (0, 0), glow)
+        self._rail_img = ImageTk.PhotoImage(img)
+        self.rail.create_image(0, 0, image=self._rail_img, anchor="nw")
+        self._rail_logo = ctk.CTkImage(brand_image(64), size=(38, 38))
+        self._logo_tk = ImageTk.PhotoImage(brand_image(38))
+        self.rail.create_image(26, 30, image=self._logo_tk, anchor="nw")
+        self.rail.create_text(74, 38, text="Gemini", anchor="w", fill="white",
+                              font=(FONT, 12, "bold"))
+        self.rail.create_text(74, 58, text="Grammar Fix", anchor="w", fill="white",
+                              font=(FONT, 12, "bold"))
+        self.rail.create_text(26, h - 30, text=f"Version {VERSION}",
+                              anchor="w", fill="#B7BCD6", font=(FONT, 9))
+
+    def set_dots(self, n, total):
+        """Update the step rail: done steps get a green tick, the current one is white."""
+        cv = self.rail
+        cv.delete("steps")
+        names = self.STEP_NAMES[:total]
+        for i, name in enumerate(names):
+            y = 124 + i * 50
+            if i < n:
+                cv.create_oval(26, y - 14, 54, y + 14, fill=OK, outline="", tags="steps")
+                cv.create_line(33, y, 38, y + 5, 47, y - 5, fill="#0A0D18", width=3,
+                               capstyle="round", joinstyle="round", tags="steps")
+                color, weight = "#B7BCD6", "normal"
+            elif i == n:
+                cv.create_oval(21, y - 19, 59, y + 19, fill="", outline="#5E58A8", width=5,
+                               tags="steps")
+                cv.create_oval(26, y - 14, 54, y + 14, fill="white", outline="",
+                               tags="steps")
+                cv.create_text(40, y, text=str(i + 1), fill="#2B2366",
+                               font=(FONT, 10, "bold"), tags="steps")
+                color, weight = "white", "bold"
+            else:
+                cv.create_oval(26, y - 14, 54, y + 14, fill="", outline="#7A7FA6",
+                               width=1.5, tags="steps")
+                cv.create_text(40, y, text=str(i + 1), fill="#9AA0BE", font=(FONT, 10),
+                               tags="steps")
+                color, weight = "#9AA0BE", "normal"
+            cv.create_text(68, y, text=name, anchor="w", fill=color, font=(FONT, 11, weight),
+                           tags="steps")
 
     def _poll(self):
         try:
@@ -1731,15 +1871,6 @@ class _Wizard:
 
     def ui(self, fn):
         self.q.put(fn)
-
-    def set_dots(self, n, total):
-        for w in self.dots.winfo_children():
-            w.destroy()
-        colors = RAINBOW
-        for i in range(total):
-            ctk.CTkFrame(self.dots, width=26 if i == n else 10, height=10, corner_radius=5,
-                         fg_color=colors[i % 6] if i <= n else CARD_BORDER).pack(
-                side="left", padx=3)
 
     def clear(self):
         for w in self.body.winfo_children():
@@ -1818,7 +1949,10 @@ class _Wizard:
         self.root.destroy()
 
     def run(self):
-        self.root.mainloop()
+        try:
+            self.root.mainloop()
+        except tk.TclError:
+            pass                    # window already destroyed by quit() - normal exit
         return self.result
 
 
@@ -2093,6 +2227,8 @@ class SetupWizard(_Wizard):
 
 
 class UninstallWizard(_Wizard):
+    STEP_NAMES = ["Confirm", "Removing", "Done"]
+
     def __init__(self, target_dir: Path, from_app: bool):
         super().__init__(f"Uninstall {APP_TITLE}", "Uninstall Gemini Grammar Fix",
                          "We're sorry to see you go")
@@ -2601,9 +2737,9 @@ class SignInGate(ctk.CTkFrame):
 # ============================================================== animation
 from PIL import ImageTk  # noqa: E402
 
-RAINBOW = ["#4C8DF6", "#7C6CF6", "#B65CF0", "#E25C9C", "#F2994A", "#22C1A6", "#4C8DF6"]
-NAV_COLORS = {"home": "#4C8DF6", "settings": "#9B72F5", "history": "#F2994A",
-              "stats": "#D96570", "help": "#22C1A6"}
+RAINBOW = ["#7C6CF6", "#5B8CFF", "#21C7B4", "#8E7CF8", "#F7B267", "#7C6CF6", "#7C6CF6"]
+AURORA = ["#6D5CF6", "#7C6CF6", "#5B8CFF", "#21C7B4", "#2F9FD8", "#6D5CF6"]
+NAV_COLORS = {k: PURPLE for k in ("home", "settings", "history", "stats", "help")}
 
 
 def _hex(c):
@@ -2632,9 +2768,10 @@ class AnimatedBanner(tk.Canvas):
     """Flowing rainbow gradient with drifting sparkles, title, subtitle and hotkey chip."""
     FPS_MS = 50
 
-    def __init__(self, master, height, title, subtitle, chip_text):
-        super().__init__(master, height=height, highlightthickness=0, bd=0, bg="#4C8DF6")
+    def __init__(self, master, height, title, subtitle, chip_text, greeting="", chips=None):
+        super().__init__(master, height=height, highlightthickness=0, bd=0, bg="#6D5CF6")
         self.title, self.subtitle, self.chip_text = title, subtitle, chip_text
+        self.greeting, self.chips = greeting, chips or []
         self.h = height
         self.w = 0
         self.offset = 0
@@ -2657,7 +2794,7 @@ class AnimatedBanner(tk.Canvas):
             return
         self.w = event.width
         loop = self.w * 2
-        self.strip = gradient_strip(loop, self.h)
+        self.strip = gradient_strip(loop, self.h, AURORA)
         self.strip_wide = Image.new("RGB", (loop + self.w, self.h))
         self.strip_wide.paste(self.strip, (0, 0))
         self.strip_wide.paste(self.strip.crop((0, 0, self.w, self.h)), (loop, 0))
@@ -2676,14 +2813,57 @@ class AnimatedBanner(tk.Canvas):
             self.sparks.append([item, x, y, speed, rnd.uniform(0, 6.28)])
         self._draw_static()
 
+    def _round(self, x1, y1, x2, y2, r, **kw):
+        pts = [x1 + r, y1, x2 - r, y1, x2, y1, x2, y1 + r, x2, y2 - r, x2, y2, x2 - r, y2,
+               x1 + r, y2, x1, y2, x1, y2 - r, x1, y1 + r, x1, y1]
+        return self.create_polygon(pts, smooth=True, tags="static", **kw)
+
+    def _text_w(self, text, font):
+        tid = self.create_text(0, -200, text=text, font=font)
+        bx = self.bbox(tid)
+        self.delete(tid)
+        return (bx[2] - bx[0]) if bx else 8 * len(text)
+
+    def _draw_chips(self, y):
+        """Shortcut chips: a label then white keycaps, e.g.  Fix [Ctrl][Shift][G]."""
+        x = 28
+        kf, lf = (FONT, 9, "bold"), (FONT, 10, "bold")
+        for label, keys in self.chips:
+            if not keys:
+                continue
+            lw = self._text_w(label, lf)
+            kws = [self._text_w(k, kf) + 12 for k in keys]
+            width = 12 + lw + 8 + sum(kws) + 4 * (len(keys) - 1) + 10
+            if x + width > self.w - 12:
+                break
+            self._round(x, y, x + width, y + 32, 12, fill="#1A1642", outline="#8F84F0")
+            self.create_text(x + 12, y + 16, text=label, anchor="w", fill="white", font=lf,
+                             tags="static")
+            kx = x + 12 + lw + 8
+            for k, kw in zip(keys, kws):
+                self._round(kx, y + 7, kx + kw, y + 25, 5, fill="#FFFFFF", outline="")
+                self.create_text(kx + kw / 2, y + 16, text=k, fill="#2C2560", font=kf,
+                                 tags="static")
+                kx += kw + 4
+            x += width + 8
+
     def _draw_static(self):
         self.delete("static")
         if not self.w:
             return
-        self.create_text(28, 36, text=self.title, anchor="w", fill="white",
+        top = 0
+        if self.greeting:
+            self.create_text(28, 26, text=self.greeting, anchor="w", fill="#DCD8FF",
+                             font=(FONT, 10, "bold"), tags="static")
+            top = 14
+        self.create_text(28, 36 + top, text=self.title, anchor="w", fill="white",
                          font=(FONT, 22, "bold"), tags="static")
-        self.create_text(28, 68, text=self.subtitle, anchor="w", fill="#F3F4FF",
+        self.create_text(28, 68 + top, text=self.subtitle, anchor="w", fill="#F3F4FF",
                          font=(FONT, 11), tags="static")
+        if self.chips:
+            self._draw_chips(self.h - 48)
+            self.tag_raise("static")
+            return
         if self.chip_text:
             x1, y1, ch = 28, self.h - 50, 34
             tid = self.create_text(0, -100, text="⌨  " + self.chip_text,
@@ -2801,6 +2981,75 @@ def _place_near(win, x, y, w, h):
     win.geometry(f"{w}x{h}+{x}+{y}")
 
 
+class StylePicker(ctk.CTkFrame):
+    """Big buttons for the four built-in styles plus a chip for each custom style.
+    Behaves like the old option menu: get(), set(), configure(values=...)."""
+
+    def __init__(self, master, cfg):
+        super().__init__(master, fg_color="transparent")
+        self.value = cfg.get("mode", "Grammar")
+        self.grid_columnconfigure((0, 1, 2, 3), weight=1, uniform="sty")
+        self.btns = {}
+        for i, name in enumerate(MODES):
+            b = ctk.CTkButton(self, text=T(name), height=48, corner_radius=14, width=40,
+                              border_width=1,
+                              font=ctk.CTkFont(FONT, 11 if len(T(name)) > 9 else 12),
+                              command=lambda n=name: self.set(n))
+            b.grid(row=0, column=i, sticky="ew", padx=(0 if i == 0 else 3, 0 if i == 3 else 3))
+            self.btns[name] = b
+        self.chips = ctk.CTkFrame(self, fg_color="transparent")
+        self.chips.grid(row=1, column=0, columnspan=4, sticky="w", pady=(8, 0))
+        self.values = list(all_styles(cfg))
+        self._chips()
+        self._paint()
+
+    def _chips(self):
+        for w in self.chips.winfo_children():
+            w.destroy()
+        custom = [v for v in self.values if v not in MODES]
+        if custom:
+            ctk.CTkLabel(self.chips, text=T("Your styles"), font=ctk.CTkFont(FONT, 12),
+                         text_color=MUTED).pack(side="left", padx=(0, 6))
+        for name in custom[:5]:
+            b = ctk.CTkButton(self.chips, text=name, height=28, corner_radius=14,
+                              border_width=1, font=ctk.CTkFont(FONT, 12, "bold"),
+                              width=40, command=lambda n=name: self.set(n))
+            b.pack(side="left", padx=3)
+            self.btns[name] = b
+
+    def _paint(self):
+        for name, b in self.btns.items():
+            try:
+                on = name == self.value
+                custom = name not in MODES
+                b.configure(fg_color=ACTIVE_FILL if on else ("transparent" if not custom
+                                                             else ("#D7F5F1", "#12333A")),
+                            border_color=PURPLE if on else CARD_BORDER,
+                            text_color=TEXT if on else (SUBTLE if not custom
+                                                        else ("#0E7C70", "#7EE8DB")),
+                            hover_color=HOVER)
+            except Exception:
+                pass
+
+    def get(self):
+        return self.value
+
+    def set(self, name):
+        self.value = name
+        self._paint()
+
+    def configure(self, values=None, **kw):
+        if values is not None:
+            self.values = list(values)
+            self.btns = {k: v for k, v in self.btns.items() if k in MODES}
+            self._chips()
+            if self.value not in self.values:
+                self.value = "Grammar"
+            self._paint()
+        if kw:
+            super().configure(**kw)
+
+
 class QuickMenu(ctk.CTkToplevel):
     """Small colourful menu at the mouse: fix / styles / translate / reply / snippets."""
 
@@ -2837,19 +3086,20 @@ class QuickMenu(ctk.CTkToplevel):
         self.btns = []
         for i, (icon, label, action, arg) in enumerate(self.items):
             key = str(i + 1) if i < 9 else ""
-            b = ctk.CTkButton(outer, text=f"  {key}   {icon}  {label}", anchor="w", height=32,
-                              corner_radius=10, font=ctk.CTkFont(FONT, 13),
+            b = ctk.CTkButton(outer, text=f"  {key}    {icon}   {label}", anchor="w", height=38,
+                              corner_radius=12, font=ctk.CTkFont(FONT, 13),
                               fg_color="transparent", text_color=TEXT,
-                              hover_color=("#E3E8F4", "#262C3E"),
+                              hover_color=HOVER,
                               command=lambda a=action, g=arg: self.choose(a, g))
             b.pack(fill="x", padx=8, pady=1)
             self.btns.append(b)
         ctk.CTkLabel(outer, text=T("Number key or click · Esc to close"),
-                     font=ctk.CTkFont(FONT, 10), text_color=MUTED).pack(pady=(4, 8))
+                     font=ctk.CTkFont(FONT, 10), text_color=MUTED).pack(anchor="w", padx=16,
+                                                                         pady=(4, 10))
         self.sel = 0
         self._highlight()
-        h = 70 + 34 * len(self.items) + 26
-        _place_near(self, pos[0], pos[1], 330, h)
+        h = 74 + 40 * len(self.items) + 30
+        _place_near(self, pos[0], pos[1], 320, h)
         self.bind("<Key>", self.on_key)
         self.bind("<FocusOut>", lambda e: self.after(150, self._maybe_close))
         self.after(60, self._grab_focus)
@@ -2922,39 +3172,39 @@ class PreviewDialog(ctk.CTkToplevel):
             self.after(250, lambda: self.iconbitmap(resource_path("app.ico")))
         except Exception:
             pass
+        ops = word_diff(before, after) if not reply else []
+        changes = sum(1 for op, x_, y_ in ops if op != "equal" and (x_.strip() or y_.strip()))
         x, y = cursor_pos()
-        _place_near(self, x - 300, y - 60, 640, 420 if not reply else 380)
-        AnimatedBanner(self, 92, T("Suggested reply") if reply else T("Preview changes"),
+        _place_near(self, x - 260, y - 60, 540, 520 if not reply else 440)
+        AnimatedBanner(self, 92, T("Suggested reply") if reply else
+                       (f"{changes} {T('changes found')}" if changes
+                        else T("Already correct ✓")),
                        T("Enter = accept · Esc = cancel"), "").pack(fill="x")
         body = ctk.CTkFrame(self, fg_color="transparent")
-        body.pack(fill="both", expand=True, padx=16, pady=(12, 0))
+        body.pack(fill="both", expand=True, padx=20, pady=(14, 0))
         dark = ctk.get_appearance_mode() == "Dark"
+
+        def box(label, color, fg, border, rows):
+            section_label(body, label, color=color).pack(anchor="w", pady=(0, 4))
+            tb = ctk.CTkTextbox(body, corner_radius=14, border_width=1, wrap="word",
+                                border_color=border, font=ctk.CTkFont(FONT, 13),
+                                fg_color=fg, height=rows)
+            tb.pack(fill="both", expand=True, pady=(0, 12))
+            return tb
+
         if reply:
-            body.grid_columnconfigure(0, weight=1)
-            body.grid_rowconfigure(1, weight=1)
-            boxes = [(T("Reply"), 0)]
+            r = box(T("Reply"), (TEAL, "#7EE8DB"), ("#EEFAF8", "#0E2026"),
+                    (TEAL, "#1F5E5A"), 200)
+            r.insert("1.0", after)
         else:
-            body.grid_columnconfigure((0, 1), weight=1)
-            body.grid_rowconfigure(1, weight=1)
-            boxes = [(T("Before"), 0), (T("After"), 1)]
-        tbs = []
-        for label, col in boxes:
-            ctk.CTkLabel(body, text=label, font=ctk.CTkFont(FONT, 12, "bold"),
-                         text_color=MUTED).grid(row=0, column=col, sticky="w", padx=4)
-            tb = ctk.CTkTextbox(body, corner_radius=10, border_width=1, wrap="word",
-                                border_color=CARD_BORDER, font=ctk.CTkFont(FONT, 13),
-                                fg_color=("#F7F9FD", "#141824"))
-            tb.grid(row=1, column=col, sticky="nsew", padx=4)
-            tbs.append(tb)
-        if reply:
-            tbs[0].insert("1.0", after)
-        else:
-            a, b = tbs
+            a = box(T("Before"), MUTED, FIELD, CARD_BORDER, 110)
+            b = box(T("After"), (TEAL, "#7EE8DB"), ("#EEFAF8", "#0E2026"),
+                    (TEAL, "#1F5E5A"), 130)
             a.tag_config("del", foreground="#F87171", overstrike=True,
                          background="#3A1F24" if dark else "#FDE8E8")
-            b.tag_config("ins", foreground="#22C55E" if dark else "#15803D",
-                         background="#123222" if dark else "#DCFCE7")
-            for op, x_, y_ in word_diff(before, after):
+            b.tag_config("ins", foreground="#34D399" if dark else "#0E7A52",
+                         background="#123326" if dark else "#D5F5E8")
+            for op, x_, y_ in ops:
                 if op == "equal":
                     a.insert("end", x_)
                     b.insert("end", y_)
@@ -2966,12 +3216,12 @@ class PreviewDialog(ctk.CTkToplevel):
             a.configure(state="disabled")
             b.configure(state="disabled")
         row = ctk.CTkFrame(self, fg_color="transparent")
-        row.pack(fill="x", padx=18, pady=14)
-        accent_button(row, T("Copy reply") if reply else T("Replace text"),
-                      lambda: self.answer(True), width=150, height=40).pack(side="right")
-        ghost_button(row, T("Close") if reply else T("Keep original"),
-                     lambda: self.answer(False), width=130, height=40).pack(side="right",
-                                                                           padx=8)
+        row.pack(fill="x", padx=20, pady=(0, 18))
+        accent_button(row, (T("Copy reply") if reply else T("Replace text")) + "   ↵",
+                      lambda: self.answer(True), width=170, height=44).pack(side="right")
+        ghost_button(row, (T("Close") if reply else T("Keep original")) + "   Esc",
+                     lambda: self.answer(False), width=160, height=44).pack(side="right",
+                                                                           padx=10)
         self.bind("<Return>", lambda e: self.answer(True))
         self.bind("<Escape>", lambda e: self.answer(False))
         self.protocol("WM_DELETE_WINDOW", lambda: self.answer(False))
@@ -3156,7 +3406,8 @@ class App:
             except Exception as e:
                 log(f"apps-list entry not updated: {e!r}")
         self._progress(0.9, T("Getting your shortcuts ready…"))
-        self.start_tray()
+        self.root.after(600, self.start_tray)          # after the window is on screen
+        self.root.after(1200, self.build_remaining_pages)
         self.root.after(30, self.process_ui_queue)
         self.root.after(800, self.pulse_status)
         self.gate = None
@@ -3215,371 +3466,478 @@ class App:
         self.root.grid_columnconfigure(1, weight=1)
         self.root.grid_rowconfigure(0, weight=1)
 
-        # sidebar
-        side = ctk.CTkFrame(self.root, width=210, corner_radius=0, fg_color=SIDEBAR)
-        side.grid(row=0, column=0, rowspan=2, sticky="nsw")
-        side.grid_propagate(False)
-        logo = ctk.CTkImage(brand_image(64), size=(38, 38))
+        # sidebar (glass panel)
+        wrap = ctk.CTkFrame(self.root, fg_color="transparent", width=236)
+        wrap.grid(row=0, column=0, rowspan=2, sticky="nsw", padx=(14, 0), pady=14)
+        wrap.grid_propagate(False)
+        side = ctk.CTkFrame(wrap, corner_radius=22, fg_color=SIDEBAR, border_width=1,
+                            border_color=CARD_BORDER)
+        side.pack(fill="both", expand=True)
         head = ctk.CTkFrame(side, fg_color="transparent")
-        head.pack(fill="x", padx=18, pady=(22, 26))
+        head.pack(fill="x", padx=16, pady=(20, 18))
+        logo = ctk.CTkImage(brand_image(64), size=(40, 40))
         ctk.CTkLabel(head, image=logo, text="").pack(side="left")
         tbox = ctk.CTkFrame(head, fg_color="transparent")
         tbox.pack(side="left", padx=10)
-        ctk.CTkLabel(tbox, text="Gemini", font=ctk.CTkFont(FONT, 17, "bold"),
-                     text_color=TEXT).pack(anchor="w")
+        ctk.CTkLabel(tbox, text="Gemini", font=ctk.CTkFont(FONT, 16, "bold"),
+                     text_color=TEXT, height=20).pack(anchor="w")
         ctk.CTkLabel(tbox, text="Grammar Fix", font=ctk.CTkFont(FONT, 12),
-                     text_color=MUTED).pack(anchor="w")
+                     text_color=MUTED, height=16).pack(anchor="w")
 
         self.nav = {}
         for key, icon, label in (("home", "⌂", "Home"), ("settings", "⚙", "Settings"),
-                                 ("history", "☰", "History"), ("stats", "▤", "Stats"),
+                                 ("history", "↺", "History"), ("stats", "▥", "Stats"),
                                  ("help", "?", "Help")):
-            b = ctk.CTkButton(side, text=f"{icon}   {T(label)}", anchor="w", height=42,
-                              corner_radius=14, font=ctk.CTkFont(FONT, 14, "bold"),
-                              fg_color="transparent", text_color=TEXT,
-                              hover_color=("#D5DCEE", "#222838"), border_width=0,
+            b = ctk.CTkButton(side, text=f"  {icon}    {T(label)}", anchor="w", height=44,
+                              corner_radius=14, font=ctk.CTkFont(FONT, 14),
+                              fg_color="transparent", text_color=SUBTLE,
+                              hover_color=HOVER, border_width=1, border_color=SIDEBAR,
                               command=lambda k=key: self.show_page(k))
-            b.pack(fill="x", padx=14, pady=3)
+            b.pack(fill="x", padx=12, pady=2)
             self.nav[key] = b
 
         bottom = ctk.CTkFrame(side, fg_color="transparent")
-        bottom.pack(side="bottom", fill="x", padx=16, pady=18)
-        ctk.CTkLabel(bottom, text=T("Theme"), font=ctk.CTkFont(FONT, 11, "bold"),
-                     text_color=MUTED).pack(anchor="w")
+        bottom.pack(side="bottom", fill="x", padx=12, pady=16)
         self.theme_names = {"light": T("Light"), "dark": T("Dark"), "system": T("Auto")}
         self.theme_seg = ctk.CTkSegmentedButton(
-            bottom, values=list(self.theme_names.values()), height=30, corner_radius=10,
-            selected_color=PURPLE, selected_hover_color="#8A60E6",
-            font=ctk.CTkFont(FONT, 12), command=self.set_theme)
+            bottom, values=list(self.theme_names.values()), height=34, corner_radius=12,
+            selected_color=PURPLE, selected_hover_color="#6A5AE8",
+            unselected_color=FIELD, unselected_hover_color=HOVER, fg_color=FIELD,
+            text_color=TEXT, font=ctk.CTkFont(FONT, 12), command=self.set_theme)
         self.theme_seg.set(self.theme_names[self.cfg["theme"]])
-        self.theme_seg.pack(fill="x", pady=(4, 0))
-        self.account_lbl = ctk.CTkLabel(bottom, text="", text_color=TEXT, anchor="w",
-                                        font=ctk.CTkFont(FONT, 12, "bold"), wraplength=170,
-                                        justify="left")
-        self.account_lbl.pack(anchor="w", pady=(10, 0))
-        ctk.CTkLabel(bottom, text=f"v{VERSION} · {T('runs in the tray')}", text_color=MUTED,
-                     font=ctk.CTkFont(FONT, 11)).pack(anchor="w", pady=(8, 0))
+        self.theme_seg.pack(fill="x")
+        me = ctk.CTkFrame(bottom, fg_color="transparent")
+        me.pack(fill="x", pady=(14, 0))
+        self.avatar = ctk.CTkLabel(me, text="", width=34, height=34, corner_radius=17,
+                                   fg_color=("#DCD8FF", "#2A3150"), text_color="#8F84F0",
+                                   font=ctk.CTkFont(FONT, 12, "bold"))
+        self.avatar.pack(side="left")
+        mebox = ctk.CTkFrame(me, fg_color="transparent")
+        mebox.pack(side="left", padx=9, fill="x", expand=True)
+        self.account_lbl = ctk.CTkLabel(mebox, text="", text_color=TEXT, anchor="w",
+                                        font=ctk.CTkFont(FONT, 12, "bold"), height=16)
+        self.account_lbl.pack(anchor="w", fill="x")
+        ctk.CTkLabel(mebox, text=f"v{VERSION} · {T('runs in the tray')}", text_color=MUTED,
+                     font=ctk.CTkFont(FONT, 11), anchor="w", height=14).pack(anchor="w")
 
-        # pages
+        # pages: only Home is built now; the others are built on first use or when idle
         self.content = ctk.CTkFrame(self.root, fg_color="transparent")
-        self.content.grid(row=0, column=1, sticky="nsew", padx=22, pady=(20, 8))
+        self.content.grid(row=0, column=1, sticky="nsew", padx=18, pady=(14, 4))
         self.content.grid_columnconfigure(0, weight=1)
         self.content.grid_rowconfigure(0, weight=1)
-        self.pages = {}
-        for name, builder, p, text in (
-                ("home", self.build_home, 0.30, T("Preparing your workspace…")),
-                ("settings", self.build_settings, 0.55, T("Loading your settings…")),
-                ("history", self.build_history, 0.65, T("Loading history…")),
-                ("stats", self.build_stats, 0.72, T("Counting your fixes…")),
-                ("help", self.build_help, 0.80, T("Almost there…"))):
-            self.pages[name] = builder()
-            self._progress(p, text)
-        # status bar
-        self.statusbar = ctk.CTkLabel(self.root, text="", anchor="w", height=26,
+        self.builders = {"home": self.build_home, "settings": self.build_settings,
+                         "history": self.build_history, "stats": self.build_stats,
+                         "help": self.build_help}
+        self.pages = {"home": self.build_home()}
+        self._progress(0.6, T("Preparing your workspace…"))
+        self.statusbar = ctk.CTkLabel(self.root, text="", anchor="w", height=24,
                                       font=ctk.CTkFont(FONT, 12), text_color=MUTED)
-        self.statusbar.grid(row=1, column=1, sticky="ew", padx=26, pady=(0, 10))
+        self.statusbar.grid(row=1, column=1, sticky="ew", padx=24, pady=(0, 10))
+        self.current_page = None
         self.show_page("home")
 
+    def ensure_page(self, name):
+        if name not in self.pages:
+            t = time.time()
+            self.pages[name] = self.builders[name]()
+            log(f"built {name} page in {time.time() - t:.2f}s")
+            if name == "settings":
+                self.refresh_account()
+                self.update_hotkey_state(self.hotkey.active, "")
+        return self.pages[name]
+
+    def build_remaining_pages(self, order=("settings", "history", "stats", "help")):
+        """Build the other pages one at a time while the app is idle (keeps it smooth)."""
+        for name in order:
+            if name not in self.pages:
+                self.ensure_page(name)
+                rest = tuple(n for n in order if n != name)
+                if rest:
+                    self.root.after(120, lambda: self.build_remaining_pages(rest))
+                return
+
     def show_page(self, name):
-        for k, p in self.pages.items():
-            p.grid_forget()
-            self.nav[k].configure(fg_color="transparent", text_color=TEXT, border_width=0)
-        self.pages[name].grid(row=0, column=0, sticky="nsew")
-        self.nav[name].configure(fg_color=NAV_COLORS[name], text_color="white",
-                                 hover_color=NAV_COLORS[name])
+        page = self.ensure_page(name)
+        if self.current_page and self.current_page != name:
+            self.pages[self.current_page].grid_forget()
+        for k, b in self.nav.items():
+            on = k == name
+            b.configure(fg_color=ACTIVE_FILL if on else "transparent",
+                        text_color=TEXT if on else SUBTLE,
+                        border_color=PURPLE if on else SIDEBAR,
+                        font=ctk.CTkFont(FONT, 14, "bold" if on else "normal"))
+        page.grid(row=0, column=0, sticky="nsew")
+        self.current_page = name
         if name == "history":
             self.refresh_history()
         elif name == "stats":
             self.refresh_stats()
 
     # ------------------------------------------------------------ home
+    def greeting(self):
+        h = time.localtime().tm_hour
+        part = T("Good morning") if h < 12 else T("Good afternoon") if h < 17 else \
+            T("Good evening")
+        name = (self.cfg.get("account", {}).get("name") or "").split(" ")[0]
+        return f"{part}, {name}" if name else part
+
+    def chip_list(self):
+        out = []
+        for name, label in (("hotkey", "Fix"), ("write_hotkey", "Write"),
+                            ("translate_hotkey", "Translate"), ("menu_hotkey", "Menu")):
+            hk = self.cfg.get(name) or ""
+            keys = [k for k in pretty_hotkey(hk).split("+") if k] if hk else []
+            out.append((T(label), keys))
+        return out
+
     def build_home(self):
         page = ctk.CTkFrame(self.content, fg_color="transparent")
         page.grid_columnconfigure((0, 1, 2), weight=1, uniform="stats")
 
-        self.banner = AnimatedBanner(page, 150, T("Fix grammar anywhere"),
-                                     T("Select text in any app, press your shortcut - "
-                                       "Gemini fixes it in place."),
-                                     pretty_hotkey(self.cfg["hotkey"]))
+        self.banner = AnimatedBanner(page, 176, T("Perfect writing, in every app."),
+                                     T("Select text anywhere and press a shortcut. Gemini "
+                                       "fixes, writes or translates it right where it is."),
+                                     "", greeting=self.greeting(), chips=self.chip_list())
         self.banner.grid(row=0, column=0, columnspan=3, sticky="ew", pady=(0, 14))
 
-        s1 = card(page)
-        s1.grid(row=1, column=0, sticky="nsew", padx=(0, 7))
-        accent_strip(s1, "#22C55E")
-        ctk.CTkLabel(s1, text=T("STATUS"), font=ctk.CTkFont(FONT, 11, "bold"),
-                     text_color=MUTED).pack(anchor="w", padx=16, pady=(8, 0))
-        self.status_lbl = ctk.CTkLabel(s1, text="● " + T("Active"),
-                                       font=ctk.CTkFont(FONT, 17, "bold"), text_color=OK)
-        self.status_lbl.pack(anchor="w", padx=16)
-        self.enable_sw = ctk.CTkSwitch(s1, text=T("Shortcut on"), command=self.toggle_enabled,
-                                       progress_color=OK, font=ctk.CTkFont(FONT, 12),
-                                       text_color=TEXT)
-        self.enable_sw.pack(anchor="w", padx=16, pady=(4, 12))
+        def tile(col, label, padx):
+            t = card(page)
+            t.grid(row=1, column=col, sticky="nsew", padx=padx)
+            section_label(t, T(label)).pack(anchor="w", padx=20, pady=(16, 0))
+            return t
+
+        s1 = tile(0, "STATUS", (0, 7))
+        row = ctk.CTkFrame(s1, fg_color="transparent")
+        row.pack(fill="x", padx=20, pady=(6, 0))
+        self.status_lbl = ctk.CTkLabel(row, text="● " + T("Active"), height=30,
+                                       font=ctk.CTkFont(FONT, 20, "bold"), text_color=OK)
+        self.status_lbl.pack(side="left")
+        self.enable_sw = ctk.CTkSwitch(row, text="", width=46, command=self.toggle_enabled,
+                                       progress_color=OK, button_color="white")
+        self.enable_sw.pack(side="right")
         self.enable_sw.select()
+        self.hk_state_lbl = ctk.CTkLabel(s1, text="", font=ctk.CTkFont(FONT, 12),
+                                         text_color=MUTED, height=18)
+        self.hk_state_lbl.pack(anchor="w", padx=20, pady=(2, 16))
 
-        s2 = card(page)
-        s2.grid(row=1, column=1, sticky="nsew", padx=7)
-        accent_strip(s2, "#9B72F5")
-        ctk.CTkLabel(s2, text=T("MODEL"), font=ctk.CTkFont(FONT, 11, "bold"),
-                     text_color=MUTED).pack(anchor="w", padx=16, pady=(8, 0))
-        self.model_lbl = ctk.CTkLabel(s2, text=self.cfg["model"],
-                                      font=ctk.CTkFont(FONT, 15, "bold"), text_color=TEXT)
-        self.model_lbl.pack(anchor="w", padx=16)
-        self.mode_lbl = ctk.CTkLabel(s2, text=f"{T('Style')}: {self.cfg['mode']}",
-                                     font=ctk.CTkFont(FONT, 12), text_color=MUTED)
-        self.mode_lbl.pack(anchor="w", padx=16, pady=(4, 12))
+        s2 = tile(1, "MODEL", 7)
+        self.model_lbl = ctk.CTkLabel(s2, text=self.cfg["model"], height=30,
+                                      font=ctk.CTkFont(FONT, 17, "bold"), text_color=TEXT)
+        self.model_lbl.pack(anchor="w", padx=20, pady=(6, 0))
+        pills = ctk.CTkFrame(s2, fg_color="transparent")
+        pills.pack(anchor="w", padx=20, pady=(4, 16))
+        self.mode_pill = pill(pills, f"{self.cfg['mode']}", ("#E4E0FF", "#2A2560"),
+                              ("#4B3FC9", "#C9C0FF"))
+        self.mode_pill.pack(side="left")
+        self.lang_pill = pill(pills, f"→ {self.cfg.get('translate_to', 'English')}",
+                              ("#D7F5F1", "#12333A"), ("#0E7C70", "#7EE8DB"))
+        self.lang_pill.pack(side="left", padx=6)
+        self.mode_lbl = self.mode_pill.label           # kept for older code paths
 
-        s3 = card(page)
-        s3.grid(row=1, column=2, sticky="nsew", padx=(7, 0))
-        accent_strip(s3, "#F2994A")
-        ctk.CTkLabel(s3, text=T("FIXED THIS SESSION"), font=ctk.CTkFont(FONT, 11, "bold"),
-                     text_color=MUTED).pack(anchor="w", padx=16, pady=(8, 0))
-        self.count_lbl = ctk.CTkLabel(s3, text="0", font=ctk.CTkFont(FONT, 26, "bold"),
-                                      text_color="#F2994A")
-        self.count_lbl.pack(anchor="w", padx=16)
-        self.hk_state_lbl = ctk.CTkLabel(s3, text="", font=ctk.CTkFont(FONT, 12),
-                                         text_color=MUTED)
-        self.hk_state_lbl.pack(anchor="w", padx=16, pady=(0, 12))
-
-        # shortcut chips
-        chips = ctk.CTkFrame(page, fg_color="transparent")
-        chips.grid(row=2, column=0, columnspan=3, sticky="ew", pady=(12, 0))
-        self.chip_lbls = {}
-        for name, label, color in (("hotkey", "Fix", BLUE), ("write_hotkey", "Write",
-                                   "#F2994A"), ("translate_hotkey", "Translate", "#22C1A6"),
-                                   ("menu_hotkey", "Quick menu", PINK)):
-            f = ctk.CTkFrame(chips, fg_color=color, corner_radius=12)
-            f.pack(side="left", padx=(0, 6))
-            lbl = ctk.CTkLabel(f, text="", text_color="white",
-                               font=ctk.CTkFont(FONT, 11, "bold"))
-            lbl.pack(padx=9, pady=3)
-            self.chip_lbls[name] = (lbl, T(label))
-        self.refresh_chips()
+        s3 = tile(2, "FIXED TODAY", (7, 0))
+        row = ctk.CTkFrame(s3, fg_color="transparent")
+        row.pack(fill="x", padx=20, pady=(2, 0))
+        self.count_lbl = ctk.CTkLabel(row, text="0", font=ctk.CTkFont(FONT, 30, "bold"),
+                                      text_color=AMBER, height=40)
+        self.count_lbl.pack(side="left")
+        self.spark = tk.Canvas(row, width=120, height=36, highlightthickness=0, bd=0)
+        self.spark.pack(side="right")
+        self.trend_lbl = ctk.CTkLabel(s3, text="", font=ctk.CTkFont(FONT, 12),
+                                      text_color=MUTED, height=18)
+        self.trend_lbl.pack(anchor="w", padx=20, pady=(0, 16))
+        self.refresh_today()
 
         # try it
-        t = card(page, T("Try it"), T("Type or paste text here to test your key and style."))
-        t.grid(row=3, column=0, columnspan=3, sticky="nsew", pady=(12, 0))
-        page.grid_rowconfigure(3, weight=1)
+        t = card(page)
+        t.grid(row=2, column=0, columnspan=3, sticky="nsew", pady=(14, 0))
+        page.grid_rowconfigure(2, weight=1)
+        top = ctk.CTkFrame(t, fg_color="transparent")
+        top.pack(fill="x", padx=20, pady=(16, 0))
+        tb = ctk.CTkFrame(top, fg_color="transparent")
+        tb.pack(side="left")
+        ctk.CTkLabel(tb, text=T("Try it"), font=ctk.CTkFont(FONT, 16, "bold"),
+                     text_color=TEXT, height=22).pack(anchor="w")
+        ctk.CTkLabel(tb, text=T("Paste text to test your key and style"),
+                     font=ctk.CTkFont(FONT, 12), text_color=MUTED, height=16).pack(anchor="w")
+        self.try_modes = {T("Fix"): "fix", T("Write"): "write", T("Translate"): "translate"}
+        self.try_seg = ctk.CTkSegmentedButton(
+            top, values=list(self.try_modes), height=34, corner_radius=12,
+            selected_color=PURPLE, selected_hover_color="#6A5AE8", unselected_color=FIELD,
+            unselected_hover_color=HOVER, fg_color=FIELD, text_color=TEXT,
+            font=ctk.CTkFont(FONT, 12), command=self._try_mode_changed)
+        self.try_seg.set(T("Fix"))
+        self.try_seg.pack(side="right")
+
         boxes = ctk.CTkFrame(t, fg_color="transparent")
-        boxes.pack(fill="both", expand=True, padx=18, pady=(10, 0))
+        boxes.pack(fill="both", expand=True, padx=20, pady=(12, 0))
         boxes.grid_columnconfigure((0, 1), weight=1)
-        boxes.grid_rowconfigure(0, weight=1)
-        self.try_in = ctk.CTkTextbox(boxes, corner_radius=12, font=ctk.CTkFont(FONT, 13),
-                                     border_width=1, border_color=CARD_BORDER, height=90,
-                                     wrap="word", fg_color=("#F7F9FD", "#141824"))
-        self.try_in.grid(row=0, column=0, sticky="nsew", padx=(0, 6))
+        boxes.grid_rowconfigure(1, weight=1)
+        section_label(boxes, T("Your text")).grid(row=0, column=0, sticky="w")
+        section_label(boxes, T("Result"), color=(TEAL, "#7EE8DB")).grid(row=0, column=1,
+                                                                       sticky="w", padx=6)
+        self.try_in = ctk.CTkTextbox(boxes, corner_radius=14, font=ctk.CTkFont(FONT, 13),
+                                     border_width=1, border_color=CARD_BORDER, height=80,
+                                     wrap="word", fg_color=FIELD, text_color=SUBTLE)
+        self.try_in.grid(row=1, column=0, sticky="nsew", padx=(0, 6), pady=(4, 0))
         self.try_in.insert("1.0", "hi team, i wanted to let you know that the meeting have "
                                   "been moved to friday. please bring you're updated reports "
                                   "and let me know if their is any questions.")
-        self.try_out = ctk.CTkTextbox(boxes, corner_radius=12, font=ctk.CTkFont(FONT, 13),
-                                      border_width=1, border_color=CARD_BORDER, height=90,
-                                      wrap="word", fg_color=("#EEF3FF", "#18203A"))
-        self.try_out.grid(row=0, column=1, sticky="nsew", padx=(6, 0))
+        self.try_out = ctk.CTkTextbox(boxes, corner_radius=14, font=ctk.CTkFont(FONT, 13),
+                                      border_width=1, border_color=(TEAL, "#1F5E5A"),
+                                      height=80, wrap="word",
+                                      fg_color=("#EEFAF8", "#0E2026"), text_color=TEXT)
+        self.try_out.grid(row=1, column=1, sticky="nsew", padx=(6, 0), pady=(4, 0))
+        self.try_out.tag_config("ins", foreground="#34D399")
         row = ctk.CTkFrame(t, fg_color="transparent")
-        row.pack(fill="x", padx=18, pady=12)
-        self.try_btn = accent_button(row, "✨  " + T("Fix grammar"),
-                                     lambda: self.try_correct("fix"), width=150)
+        row.pack(fill="x", padx=20, pady=14)
+        self.try_btn = accent_button(row, T("Fix grammar"), self.try_correct, width=150,
+                                     height=44)
         self.try_btn.pack(side="left")
-        ghost_button(row, "⇄  " + T("Translate"), lambda: self.try_correct("translate"),
-                     width=120).pack(side="left", padx=(8, 0))
         ghost_button(row, T("Copy result"), lambda: (safe_copy(
-            self.try_out.get("1.0", "end-1c")), self.toast(T("Copied"), "ok"))).pack(
-            side="left", padx=8)
+            self.try_out.get("1.0", "end-1c")), self.toast(T("Copied"), "ok")),
+            height=44, width=120).pack(side="left", padx=10)
+        self.try_info = ctk.CTkLabel(row, text="", font=ctk.CTkFont(FONT, 12, "bold"),
+                                     text_color=OK)
+        self.try_info.pack(side="right")
         return page
 
+    def _try_mode_changed(self, label):
+        mode = self.try_modes.get(label, "fix")
+        self.try_btn.configure(text={"fix": T("Fix grammar"), "write": T("Write it"),
+                                     "translate": T("Translate")}[mode])
+
+    def refresh_today(self):
+        days = self.cfg["stats"].get("days", {})
+        keys = [time.strftime("%Y-%m-%d", time.localtime(time.time() - i * 86400))
+                for i in range(6, -1, -1)]
+        vals = [days.get(k, 0) for k in keys]
+        try:
+            self.count_lbl.configure(text=str(vals[-1]))
+            diff = vals[-1] - vals[-2]
+            self.trend_lbl.configure(text=(f"+{diff} " if diff >= 0 else f"{diff} ") +
+                                     T("vs yesterday"))
+            cv = self.spark
+            dark = ctk.get_appearance_mode() == "Dark"
+            cv.configure(bg=CARD[1] if dark else CARD[0])
+            cv.delete("all")
+            mx = max(vals + [1])
+            pts = []
+            for i, v in enumerate(vals):
+                pts += [4 + i * (112 / 6), 32 - v / mx * 26]
+            cv.create_line(*pts, fill=AMBER, width=2.5, smooth=True, capstyle="round")
+            cv.create_oval(pts[-2] - 3, pts[-1] - 3, pts[-2] + 3, pts[-1] + 3, fill=AMBER,
+                           outline="")
+        except Exception:
+            pass
+
     def refresh_chips(self):
-        for name, (lbl, label) in self.chip_lbls.items():
-            hk = self.cfg.get(name) or ""
-            lbl.configure(text=f"{label}: {pretty_hotkey(hk)}" if hk else f"{label}: off")
+        self.banner.chips = self.chip_list()
+        self.banner.redraw()
 
     # ------------------------------------------------------------ settings
     def _textbox(self, master, height, text, hint):
-        ctk.CTkLabel(master, text=hint, font=ctk.CTkFont(FONT, 12), text_color=MUTED,
-                     anchor="w", justify="left", wraplength=600).pack(fill="x", padx=18,
-                                                                       pady=(6, 4))
-        box = ctk.CTkTextbox(master, height=height, corner_radius=10, border_width=1,
-                             border_color=CARD_BORDER, font=ctk.CTkFont(FONT, 13),
-                             wrap="none", fg_color=("#F7F9FD", "#141824"))
-        box.pack(fill="x", padx=18, pady=(0, 16))
+        ctk.CTkLabel(master, text=hint, font=ctk.CTkFont(FONT, 11), text_color=MUTED,
+                     anchor="w", justify="left", wraplength=330).pack(fill="x", padx=20,
+                                                                       pady=(4, 4))
+        box = ctk.CTkTextbox(master, height=height, corner_radius=12, border_width=1,
+                             border_color=CARD_BORDER, font=ctk.CTkFont(FONT, 12),
+                             wrap="none", fg_color=FIELD)
+        box.pack(fill="x", padx=20, pady=(0, 14))
         box.insert("1.0", text)
         return box
 
+    def _entry(self, master, **kw):
+        return ctk.CTkEntry(master, height=40, corner_radius=12, fg_color=FIELD,
+                            border_color=CARD_BORDER, font=ctk.CTkFont(FONT, 13), **kw)
+
     def build_settings(self):
         page = ctk.CTkScrollableFrame(self.content, fg_color="transparent")
-        page.grid_columnconfigure(0, weight=1)
-        row = iter(range(1, 100))
+        page.grid_columnconfigure((0, 1), weight=1, uniform="cols")
+        head = ctk.CTkFrame(page, fg_color="transparent")
+        head.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 10))
+        hb = ctk.CTkFrame(head, fg_color="transparent")
+        hb.pack(side="left")
+        ctk.CTkLabel(hb, text=T("Settings"), font=ctk.CTkFont(FONT, 26, "bold"),
+                     text_color=TEXT, height=32).pack(anchor="w")
+        ctk.CTkLabel(hb, text=T("Press Save to apply your changes"), height=16,
+                     font=ctk.CTkFont(FONT, 12), text_color=MUTED).pack(anchor="w")
+        accent_button(head, T("Save settings"), self.save, width=150, height=42).pack(
+            side="right")
+        left = ctk.CTkFrame(page, fg_color="transparent")
+        left.grid(row=1, column=0, sticky="new", padx=(0, 7))
+        right = ctk.CTkFrame(page, fg_color="transparent")
+        right.grid(row=1, column=1, sticky="new", padx=(7, 0))
 
-        ctk.CTkLabel(page, text=T("Settings"), font=ctk.CTkFont(FONT, 24, "bold"),
-                     text_color=TEXT).grid(row=0, column=0, sticky="w", pady=(0, 10))
-
-        if SIGN_IN_ENABLED:
-            acc = card(page, T("Google account"))
-            acc.grid(row=next(row), column=0, sticky="ew", pady=6)
-            r = ctk.CTkFrame(acc, fg_color="transparent")
-            r.pack(fill="x", padx=18, pady=(6, 16))
-            self.acc_lbl = ctk.CTkLabel(r, text="", font=ctk.CTkFont(FONT, 13),
-                                        text_color=TEXT, anchor="w", justify="left")
-            self.acc_lbl.pack(side="left", fill="x", expand=True)
-            ghost_button(r, T("Sign out"), self.sign_out, width=100).pack(side="right")
-
-        # API keys
-        k = card(page, T("Gemini API key"), T("Free from Google AI Studio. Stored securely "
-                                              "in Windows Credential Manager."))
-        k.grid(row=next(row), column=0, sticky="ew", pady=6)
+        # --- API keys
+        k = card(left)
+        k.pack(fill="x", pady=(0, 14))
         r = ctk.CTkFrame(k, fg_color="transparent")
-        r.pack(fill="x", padx=18, pady=(10, 4))
-        self.key_entry = ctk.CTkEntry(r, show="•", height=38, corner_radius=10,
-                                      placeholder_text="AIza…", font=ctk.CTkFont(FONT, 13))
+        r.pack(fill="x", padx=20, pady=(16, 0))
+        ctk.CTkLabel(r, text=T("Gemini API keys"), font=ctk.CTkFont(FONT, 15, "bold"),
+                     text_color=TEXT).pack(side="left")
+        self.key_pill = pill(r, T("Not tested"), FIELD, MUTED)
+        self.key_pill.pack(side="right")
+        ctk.CTkLabel(k, text=T("Main key"), font=ctk.CTkFont(FONT, 12), text_color=MUTED,
+                     height=16).pack(anchor="w", padx=20, pady=(10, 4))
+        r = ctk.CTkFrame(k, fg_color="transparent")
+        r.pack(fill="x", padx=20)
+        self.key_entry = self._entry(r, show="•", placeholder_text="AIza…")
         self.key_entry.pack(side="left", fill="x", expand=True)
         self.key_entry.insert(0, get_api_key(self.cfg))
-        self.show_key = ctk.CTkCheckBox(r, text=T("Show"), width=70, command=self.toggle_key,
-                                        font=ctk.CTkFont(FONT, 12), text_color=TEXT)
-        self.show_key.pack(side="left", padx=(10, 0))
-        ctk.CTkLabel(k, text=T("Backup key (optional) - used automatically when the main "
-                               "key reaches its free limit."), font=ctk.CTkFont(FONT, 12),
-                     text_color=MUTED, anchor="w", wraplength=600, justify="left").pack(
-            fill="x", padx=18, pady=(8, 2))
-        self.key2_entry = ctk.CTkEntry(k, show="•", height=36, corner_radius=10,
-                                       placeholder_text="AIza…  (" + T("optional") + ")",
-                                       font=ctk.CTkFont(FONT, 13))
-        self.key2_entry.pack(fill="x", padx=18)
+        accent_button(r, T("Test"), self.test_connection, width=70, height=40).pack(
+            side="left", padx=(8, 0))
+        ctk.CTkLabel(k, text=T("Backup key (optional)"),
+                     font=ctk.CTkFont(FONT, 12), text_color=MUTED, height=16).pack(
+            anchor="w", padx=20, pady=(10, 4))
+        self.key2_entry = self._entry(k, show="•", placeholder_text=T("optional"))
+        self.key2_entry.pack(fill="x", padx=20)
         self.key2_entry.insert(0, get_backup_key(self.cfg))
-        r2 = ctk.CTkFrame(k, fg_color="transparent")
-        r2.pack(fill="x", padx=18, pady=(10, 16))
-        accent_button(r2, T("Test connection"), self.test_connection, width=150).pack(
-            side="left")
-        ghost_button(r2, T("Get a free key") + " ↗", lambda: webbrowser.open(GET_KEY_URL),
-                     width=140).pack(side="left", padx=10)
-        self.test_lbl = ctk.CTkLabel(r2, text="", font=ctk.CTkFont(FONT, 12), anchor="w",
-                                     wraplength=260, justify="left")
-        self.test_lbl.pack(side="left", fill="x", expand=True)
+        r = ctk.CTkFrame(k, fg_color="transparent")
+        r.pack(fill="x", padx=20, pady=(10, 16))
+        self.show_key = ctk.CTkCheckBox(r, text=T("Show"), width=70, command=self.toggle_key,
+                                        font=ctk.CTkFont(FONT, 12), text_color=TEXT,
+                                        fg_color=PURPLE, hover_color="#6A5AE8",
+                                        corner_radius=6)
+        self.show_key.pack(side="left")
+        ctk.CTkButton(r, text=T("Get a free key") + " ↗", fg_color="transparent",
+                      text_color=(PURPLE, "#A99CFF"), hover_color=HOVER, width=120,
+                      height=28, font=ctk.CTkFont(FONT, 12),
+                      command=lambda: webbrowser.open(GET_KEY_URL)).pack(side="right")
+        self.test_lbl = ctk.CTkLabel(k, text="", font=ctk.CTkFont(FONT, 12), anchor="w",
+                                     wraplength=330, justify="left")
+        self.test_lbl.pack(fill="x", padx=20, pady=(0, 6))
 
-        # model + style + translate
-        m = card(page, T("Model & writing style"),
-                 T("Flash models are fastest. Press ↻ to load every model your key can use."))
-        m.grid(row=next(row), column=0, sticky="ew", pady=6)
+        # --- writing style
+        m = card(left, T("Writing style"))
+        m.pack(fill="x", pady=(0, 14))
+        self.mode_box = StylePicker(m, self.cfg)
+        self.mode_box.pack(fill="x", padx=20, pady=(10, 0))
+        self.styles_box = self._textbox(
+            m, 56, "\n".join(f"{x['name']}: {x['prompt']}"
+                             for x in self.cfg.get("custom_styles", [])),
+            T("Your styles - one per line as  Name: instruction"))
         r = ctk.CTkFrame(m, fg_color="transparent")
-        r.pack(fill="x", padx=18, pady=(10, 6))
-        self.model_box = ctk.CTkComboBox(r, values=DEFAULT_MODELS, height=36, corner_radius=10,
-                                         font=ctk.CTkFont(FONT, 13))
+        r.pack(fill="x", padx=20, pady=(0, 16))
+        r.grid_columnconfigure((0, 1), weight=1)
+        ctk.CTkLabel(r, text=T("Model"), font=ctk.CTkFont(FONT, 12), text_color=MUTED,
+                     height=16).grid(row=0, column=0, sticky="w")
+        ctk.CTkLabel(r, text=T("Translate into"), font=ctk.CTkFont(FONT, 12),
+                     text_color=MUTED, height=16).grid(row=0, column=1, sticky="w", padx=(8, 0))
+        mr = ctk.CTkFrame(r, fg_color="transparent")
+        mr.grid(row=1, column=0, sticky="ew", pady=(4, 0))
+        self.model_box = ctk.CTkComboBox(mr, values=DEFAULT_MODELS, height=38,
+                                         corner_radius=12, fg_color=FIELD,
+                                         border_color=CARD_BORDER, button_color=PURPLE,
+                                         font=ctk.CTkFont(FONT, 12))
         self.model_box.set(self.cfg["model"])
         self.model_box.pack(side="left", fill="x", expand=True)
-        accent_button(r, "↻", self.fetch_models, width=42).pack(side="left", padx=(10, 0))
-        r = ctk.CTkFrame(m, fg_color="transparent")
-        r.pack(fill="x", padx=18, pady=(6, 16))
-        ctk.CTkLabel(r, text=T("Style"), font=ctk.CTkFont(FONT, 13), text_color=TEXT,
-                     width=90, anchor="w").pack(side="left")
-        self.mode_box = ctk.CTkOptionMenu(r, values=list(all_styles(self.cfg)), height=36,
-                                          corner_radius=10, fg_color=PURPLE,
-                                          button_color="#8A60E6",
-                                          font=ctk.CTkFont(FONT, 13))
-        self.mode_box.set(self.cfg["mode"])
-        self.mode_box.pack(side="left", fill="x", expand=True)
-        ctk.CTkLabel(r, text=T("Translate into"), font=ctk.CTkFont(FONT, 13),
-                     text_color=TEXT).pack(side="left", padx=(16, 8))
-        self.lang_box = ctk.CTkComboBox(r, values=LANGUAGES, height=36, corner_radius=10,
-                                        width=150, font=ctk.CTkFont(FONT, 13))
+        ghost_button(mr, "↻", self.fetch_models, width=38, height=38).pack(side="left",
+                                                                            padx=(6, 0))
+        self.lang_box = ctk.CTkComboBox(r, values=LANGUAGES, height=38, corner_radius=12,
+                                        fg_color=FIELD, border_color=CARD_BORDER,
+                                        button_color=TEAL, font=ctk.CTkFont(FONT, 12))
         self.lang_box.set(self.cfg.get("translate_to", "English"))
-        self.lang_box.pack(side="left")
+        self.lang_box.grid(row=1, column=1, sticky="ew", padx=(8, 0), pady=(4, 0))
 
-        # shortcuts
-        h = card(page, T("Keyboard shortcuts"),
-                 T("They work in every app. Leave Write, Translate or Quick menu empty to "
-                   "turn it off."))
-        h.grid(row=next(row), column=0, sticky="ew", pady=6)
-        self.hk_entries, self.rec_btns = {}, {}
-        for name, label in (("hotkey", "Fix grammar"), ("write_hotkey", "Write"),
-                            ("translate_hotkey", "Translate"), ("menu_hotkey", "Quick menu")):
-            r = ctk.CTkFrame(h, fg_color="transparent")
-            r.pack(fill="x", padx=18, pady=(8, 0))
-            ctk.CTkLabel(r, text=T(label), font=ctk.CTkFont(FONT, 13), text_color=TEXT,
-                         width=110, anchor="w").pack(side="left")
-            e = ctk.CTkEntry(r, height=36, corner_radius=10, width=220,
-                             font=ctk.CTkFont(FONT, 14, "bold"))
-            e.insert(0, self.cfg.get(name) or "")
-            e.pack(side="left")
-            b = ghost_button(r, "⏺  " + T("Record"), lambda n=name: self.record_hotkey(n),
-                             width=120)
-            b.pack(side="left", padx=10)
-            self.hk_entries[name], self.rec_btns[name] = e, b
-        self.hk_msg = ctk.CTkLabel(h, text="", font=ctk.CTkFont(FONT, 12), anchor="w",
-                                   wraplength=600, justify="left")
-        self.hk_msg.pack(fill="x", padx=18, pady=(8, 14))
-
-        # custom styles
-        c = card(page, T("Custom styles"), None)
-        c.grid(row=next(row), column=0, sticky="ew", pady=6)
-        self.styles_box = self._textbox(
-            c, 90, "\n".join(f"{x['name']}: {x['prompt']}"
-                             for x in self.cfg.get("custom_styles", [])),
-            T("One per line as  Name: instruction   e.g.  Formal UAE: formal business "
-              "English with British spelling"))
-
-        # dictionary
-        d = card(page, T("Personal dictionary"), None)
-        d.grid(row=next(row), column=0, sticky="ew", pady=6)
+        # --- dictionary & snippets
+        d = card(left, T("Dictionary & snippets"))
+        d.pack(fill="x", pady=(0, 14))
         self.dict_box = self._textbox(
-            d, 80, "\n".join(self.cfg.get("dictionary", [])),
-            T("Names, company terms and abbreviations Gemini must never change - one per "
-              "line."))
-
-        # snippets
-        sn = card(page, T("Text snippets"), None)
-        sn.grid(row=next(row), column=0, sticky="ew", pady=6)
+            d, 56, "\n".join(self.cfg.get("dictionary", [])),
+            T("Words Gemini must never change - one per line"))
         nl = "\\n"
         snip_lines = [x["trigger"] + " = " + x["text"].replace("\n", nl)
                       for x in self.cfg.get("snippets", [])]
         self.snip_box = self._textbox(
-            sn, 90, "\n".join(snip_lines),
-            T("One per line as  ;code = text  (write \\n for a new line). Type the code, "
-              "select it and press the Fix shortcut - or pick it from the Quick menu."))
+            d, 56, "\n".join(snip_lines),
+            T("Snippets - one per line as  ;code = text  (\\n = new line)"))
 
-        # behaviour
-        b = card(page, T("Behaviour"))
-        b.grid(row=next(row), column=0, sticky="ew", pady=6)
+        if SIGN_IN_ENABLED:
+            acc = card(left, T("Google account"))
+            acc.pack(fill="x", pady=(0, 14))
+            r = ctk.CTkFrame(acc, fg_color="transparent")
+            r.pack(fill="x", padx=20, pady=(8, 16))
+            self.acc_lbl = ctk.CTkLabel(r, text="", font=ctk.CTkFont(FONT, 12),
+                                        text_color=TEXT, anchor="w", justify="left")
+            self.acc_lbl.pack(side="left", fill="x", expand=True)
+            ghost_button(r, T("Sign out"), self.sign_out, width=96).pack(side="right")
+
+        # --- shortcuts
+        h = card(right, T("Keyboard shortcuts"))
+        h.pack(fill="x", pady=(0, 14))
+        self.hk_entries, self.rec_btns = {}, {}
+        for i, (name, label) in enumerate((("hotkey", "Fix"), ("write_hotkey", "Write"),
+                                           ("translate_hotkey", "Translate"),
+                                           ("menu_hotkey", "Quick menu"))):
+            r = ctk.CTkFrame(h, fg_color="transparent")
+            r.pack(fill="x", padx=20, pady=(10 if i == 0 else 4, 0))
+            ctk.CTkLabel(r, text=T(label), font=ctk.CTkFont(FONT, 13), text_color=SUBTLE,
+                         width=86, anchor="w").pack(side="left")
+            e = ctk.CTkEntry(r, height=36, corner_radius=10, width=150, fg_color=FIELD,
+                             border_color=CARD_BORDER, font=ctk.CTkFont(FONT, 13, "bold"))
+            e.insert(0, self.cfg.get(name) or "")
+            e.pack(side="left", fill="x", expand=True)
+            b = ghost_button(r, T("Record"), lambda n=name: self.record_hotkey(n), width=84,
+                             height=36)
+            b.pack(side="left", padx=(8, 0))
+            self.hk_entries[name], self.rec_btns[name] = e, b
+        self.hk_msg = ctk.CTkLabel(h, text="", font=ctk.CTkFont(FONT, 12), anchor="w",
+                                   wraplength=330, justify="left")
+        self.hk_msg.pack(fill="x", padx=20, pady=(8, 14))
+
+        # --- behaviour
+        b = card(right, T("Behaviour"))
+        b.pack(fill="x", pady=(0, 14))
         self.sw = {}
-        for key, label in (("startup", "Start automatically with Windows"),
-                           ("overlay", "Show floating status bubble near the mouse"),
-                           ("preview", "Show a preview before replacing my text"),
-                           ("sound", "Play a sound when text is fixed"),
-                           ("keep_history", "Keep history after closing the app"),
-                           ("balloon", "Also show Windows tray notifications"),
-                           ("restore_clipboard", "Put my previous clipboard back afterwards")):
-            s = ctk.CTkSwitch(b, text=T(label), progress_color=BLUE,
-                              font=ctk.CTkFont(FONT, 13), text_color=TEXT)
-            s.pack(anchor="w", padx=18, pady=5)
+        for key, label in (("startup", "Start with Windows"),
+                           ("preview", "Preview changes before replacing"),
+                           ("overlay", "Status bubble near the mouse"),
+                           ("sound", "Sound when text is fixed"),
+                           ("keep_history", "Keep history after closing"),
+                           ("balloon", "Windows notifications too"),
+                           ("restore_clipboard", "Put my clipboard back afterwards")):
+            r = ctk.CTkFrame(b, fg_color="transparent")
+            r.pack(fill="x", padx=20, pady=3)
+            ctk.CTkLabel(r, text=T(label), font=ctk.CTkFont(FONT, 13), text_color=SUBTLE,
+                         anchor="w").pack(side="left")
+            s = ctk.CTkSwitch(r, text="", width=46, progress_color=PURPLE,
+                              button_color="white")
+            s.pack(side="right")
             if self.cfg.get(key):
                 s.select()
             self.sw[key] = s
         r = ctk.CTkFrame(b, fg_color="transparent")
-        r.pack(fill="x", padx=18, pady=(4, 16))
-        ctk.CTkLabel(r, text=T("Wait before restoring clipboard"), font=ctk.CTkFont(FONT, 13),
-                     text_color=TEXT).pack(side="left")
-        self.delay_val = ctk.CTkLabel(r, text="", width=50, font=ctk.CTkFont(FONT, 13, "bold"),
+        r.pack(fill="x", padx=20, pady=(6, 16))
+        ctk.CTkLabel(r, text=T("Clipboard wait"), font=ctk.CTkFont(FONT, 13),
+                     text_color=SUBTLE).pack(side="left")
+        self.delay_val = ctk.CTkLabel(r, text="", width=44, font=ctk.CTkFont(FONT, 12, "bold"),
                                       text_color=TEXT)
         self.delay_val.pack(side="right")
         self.delay = ctk.CTkSlider(r, from_=0.3, to=3.0, number_of_steps=27,
-                                   button_color=BLUE, progress_color=BLUE,
+                                   button_color=PURPLE, progress_color=PURPLE,
                                    command=lambda v: self.delay_val.configure(text=f"{v:.1f}s"))
         self.delay.set(float(self.cfg.get("restore_delay", 1.0)))
-        self.delay.pack(side="right", fill="x", expand=True, padx=12)
+        self.delay.pack(side="right", fill="x", expand=True, padx=10)
         self.delay_val.configure(text=f"{self.delay.get():.1f}s")
 
-        # app language
-        lg = card(page, T("App language"), T("The language of this window. The app "
-                                             "restarts to apply it."))
-        lg.grid(row=next(row), column=0, sticky="ew", pady=6)
-        self.ui_lang_seg = ctk.CTkSegmentedButton(lg, values=list(UI_LANGS), height=34,
-                                                  corner_radius=10, selected_color=PURPLE,
-                                                  selected_hover_color="#8A60E6",
-                                                  font=ctk.CTkFont(FONT, 13))
+        # --- app language
+        lg = card(right)
+        lg.pack(fill="x", pady=(0, 14))
+        r = ctk.CTkFrame(lg, fg_color="transparent")
+        r.pack(fill="x", padx=20, pady=16)
+        lb = ctk.CTkFrame(r, fg_color="transparent")
+        lb.pack(side="left")
+        ctk.CTkLabel(lb, text=T("App language"), font=ctk.CTkFont(FONT, 15, "bold"),
+                     text_color=TEXT, height=20).pack(anchor="w")
+        ctk.CTkLabel(lb, text=T("Restarts the app to apply"), font=ctk.CTkFont(FONT, 12),
+                     text_color=MUTED, height=16).pack(anchor="w")
+        self.ui_lang_seg = ctk.CTkSegmentedButton(
+            r, values=list(UI_LANGS), height=36, corner_radius=12, selected_color=PURPLE,
+            selected_hover_color="#6A5AE8", unselected_color=FIELD,
+            unselected_hover_color=HOVER, fg_color=FIELD, text_color=TEXT,
+            font=ctk.CTkFont(FONT, 12))
         self.ui_lang_seg.set(self.cfg.get("ui_lang", "English"))
-        self.ui_lang_seg.pack(anchor="w", padx=18, pady=(8, 16))
-
-        save_row = ctk.CTkFrame(page, fg_color="transparent")
-        save_row.grid(row=next(row), column=0, sticky="ew", pady=(10, 4))
-        accent_button(save_row, T("Save settings"), self.save, width=170, height=42).pack(
-            side="right")
+        self.ui_lang_seg.pack(side="right")
         return page
 
     # ------------------------------------------------------------ history
@@ -3659,33 +4017,56 @@ class App:
     def build_stats(self):
         page = ctk.CTkScrollableFrame(self.content, fg_color="transparent")
         page.grid_columnconfigure((0, 1, 2, 3), weight=1, uniform="st")
-        ctk.CTkLabel(page, text=T("Statistics"), font=ctk.CTkFont(FONT, 24, "bold"),
-                     text_color=TEXT).grid(row=0, column=0, columnspan=2, sticky="w")
-        ctk.CTkLabel(page, text=T("Kept on this PC only."), font=ctk.CTkFont(FONT, 12),
-                     text_color=MUTED).grid(row=0, column=2, columnspan=2, sticky="e")
+        head = ctk.CTkFrame(page, fg_color="transparent")
+        head.grid(row=0, column=0, columnspan=4, sticky="ew")
+        hb = ctk.CTkFrame(head, fg_color="transparent")
+        hb.pack(side="left")
+        ctk.CTkLabel(hb, text=T("Statistics"), font=ctk.CTkFont(FONT, 26, "bold"),
+                     text_color=TEXT, height=32).pack(anchor="w")
+        ctk.CTkLabel(hb, text=T("Kept on this PC only."), font=ctk.CTkFont(FONT, 12),
+                     text_color=MUTED, height=16).pack(anchor="w")
+        self.range_days = 14
+        self.range_names = {T("7 days"): 7, T("14 days"): 14, T("30 days"): 30}
+        rs = ctk.CTkSegmentedButton(
+            head, values=list(self.range_names), height=34, corner_radius=12,
+            selected_color=PURPLE, selected_hover_color="#6A5AE8", unselected_color=FIELD,
+            unselected_hover_color=HOVER, fg_color=FIELD, text_color=TEXT,
+            font=ctk.CTkFont(FONT, 12),
+            command=lambda v: (setattr(self, "range_days", self.range_names[v]),
+                               self.draw_chart(animate=True)))
+        rs.set(T("14 days"))
+        rs.pack(side="right")
         self.stat_tiles = {}
         for i, (key, label, color) in enumerate((
-                ("total", "Total fixes", BLUE), ("words", "Words written", PURPLE),
-                ("week", "This week", "#F2994A"), ("fav", "Most used", "#22C1A6"))):
+                ("total", "Total fixes", ("#5B4FD6", "#A99CFF")),
+                ("words", "Words written", ("#0E8C7E", "#7EE8DB")),
+                ("week", "This week", ("#C4761E", AMBER)),
+                ("saved", "Time saved", ("#C2546A", PINK)))):
             t = card(page)
-            t.grid(row=1, column=i, sticky="nsew", padx=(0 if i == 0 else 5, 0 if i == 3
-                                                        else 5), pady=(12, 6))
-            accent_strip(t, color)
-            ctk.CTkLabel(t, text=T(label).upper(), font=ctk.CTkFont(FONT, 10, "bold"),
-                         text_color=MUTED).pack(anchor="w", padx=14, pady=(8, 0))
-            v = ctk.CTkLabel(t, text="0", font=ctk.CTkFont(FONT, 24, "bold"),
-                             text_color=color)
-            v.pack(anchor="w", padx=14, pady=(0, 12))
+            t.grid(row=1, column=i, sticky="nsew", pady=(14, 7),
+                   padx=(0 if i == 0 else 6, 0 if i == 3 else 6))
+            section_label(t, T(label)).pack(anchor="w", padx=18, pady=(14, 0))
+            v = ctk.CTkLabel(t, text="0", font=ctk.CTkFont(FONT, 26, "bold"),
+                             text_color=color, height=36)
+            v.pack(anchor="w", padx=18, pady=(2, 14))
             self.stat_tiles[key] = v
-        ch = card(page, T("Last 14 days"))
-        ch.grid(row=2, column=0, columnspan=4, sticky="ew", pady=6)
-        self.chart = tk.Canvas(ch, height=190, highlightthickness=0, bd=0)
-        self.chart.pack(fill="x", padx=16, pady=(6, 14))
+        ch = card(page, T("Fixes per day"))
+        ch.grid(row=2, column=0, columnspan=4, sticky="ew", pady=7)
+        self.chart = tk.Canvas(ch, height=200, highlightthickness=0, bd=0)
+        self.chart.pack(fill="x", padx=18, pady=(8, 16))
         self.chart.bind("<Configure>", lambda e: self.draw_chart(animate=False))
         mi = card(page, T("Your most common mistakes"))
-        mi.grid(row=3, column=0, columnspan=4, sticky="ew", pady=6)
+        mi.grid(row=3, column=0, columnspan=2, sticky="nsew", pady=7, padx=(0, 7))
         self.mist_frame = ctk.CTkFrame(mi, fg_color="transparent")
-        self.mist_frame.pack(fill="x", padx=16, pady=(6, 14))
+        self.mist_frame.pack(fill="x", padx=18, pady=(8, 16))
+        us = card(page, T("How you use it"))
+        us.grid(row=3, column=2, columnspan=2, sticky="nsew", pady=7, padx=(7, 0))
+        row = ctk.CTkFrame(us, fg_color="transparent")
+        row.pack(fill="x", padx=18, pady=(8, 16))
+        self.donut = tk.Canvas(row, width=150, height=150, highlightthickness=0, bd=0)
+        self.donut.pack(side="left")
+        self.legend = ctk.CTkFrame(row, fg_color="transparent")
+        self.legend.pack(side="left", padx=16, fill="y")
         return page
 
     def refresh_stats(self):
@@ -3693,31 +4074,75 @@ class App:
         days = st.get("days", {})
         week = sum(v for d, v in days.items()
                    if d >= time.strftime("%Y-%m-%d", time.localtime(time.time() - 6 * 86400)))
-        acts = st.get("actions", {})
-        names = {"fix": "Fix", "style": "Style", "translate": "Translate", "reply": "Reply",
-                 "snippet": "Snippet", "write": "Write"}
-        fav = max(acts, key=acts.get) if acts else None
+        minutes = int(st.get("words", 0) / 35)          # vs typing it yourself (~35 wpm)
+        saved = (f"≈ {minutes // 60} h {minutes % 60} m" if minutes >= 60
+                 else f"≈ {minutes} m")
         self.stat_tiles["total"].configure(text=f"{st.get('total', 0):,}")
         self.stat_tiles["words"].configure(text=f"{st.get('words', 0):,}")
         self.stat_tiles["week"].configure(text=str(week))
-        self.stat_tiles["fav"].configure(text=T(names.get(fav, "Fix")) if fav else "-")
+        self.stat_tiles["saved"].configure(text=saved)
         for w in self.mist_frame.winfo_children():
             w.destroy()
-        top = sorted(st.get("mistakes", {}).items(), key=lambda kv: -kv[1])[:8]
+        top = sorted(st.get("mistakes", {}).items(), key=lambda kv: -kv[1])[:6]
         if not top:
             ctk.CTkLabel(self.mist_frame, text=T("Nothing yet - your most frequent "
                                                  "corrections will appear here."),
-                         font=ctk.CTkFont(FONT, 13), text_color=MUTED).pack(anchor="w")
+                         font=ctk.CTkFont(FONT, 13), text_color=MUTED, wraplength=300,
+                         justify="left").pack(anchor="w")
+        mx = max([n for _, n in top] + [1])
         for pair, n in top:
+            a, _, b = pair.partition(" → ")
             r = ctk.CTkFrame(self.mist_frame, fg_color="transparent")
-            r.pack(fill="x", pady=2)
-            ctk.CTkLabel(r, text=pair, font=ctk.CTkFont(FONT, 14, "bold"),
-                         text_color=TEXT).pack(side="left")
-            pill = ctk.CTkFrame(r, fg_color=PINK, corner_radius=10)
-            pill.pack(side="right")
-            ctk.CTkLabel(pill, text=f"× {n}", text_color="white",
-                         font=ctk.CTkFont(FONT, 12, "bold")).pack(padx=10, pady=1)
+            r.pack(fill="x", pady=3)
+            ctk.CTkLabel(r, text=a, font=ctk.CTkFont(FONT, 13, overstrike=True),
+                         text_color=("#C2546A", PINK), width=70, anchor="w").pack(side="left")
+            ctk.CTkLabel(r, text="→", text_color=MUTED, width=16).pack(side="left")
+            ctk.CTkLabel(r, text=b, font=ctk.CTkFont(FONT, 13, "bold"),
+                         text_color=("#0E8C7E", "#6EE7B7"), width=80, anchor="w").pack(
+                side="left")
+            ctk.CTkLabel(r, text=f"×{n}", font=ctk.CTkFont(FONT, 12, "bold"),
+                         text_color=SUBTLE, width=30).pack(side="right")
+            bar = ctk.CTkProgressBar(r, height=6, corner_radius=3, progress_color=PURPLE,
+                                     fg_color=FIELD)
+            bar.pack(side="left", fill="x", expand=True, padx=8)
+            bar.set(n / mx)
+        self.draw_donut()
         self.draw_chart(animate=True)
+
+    def draw_donut(self):
+        acts = self.cfg["stats"].get("actions", {})
+        names = [("fix", "Fix", PURPLE), ("style", "Styles", BLUE),
+                 ("translate", "Translate", TEAL), ("write", "Write", AMBER),
+                 ("reply", "Reply", PINK), ("snippet", "Snippet", "#8C95B4")]
+        total = sum(acts.values()) or 0
+        cv = self.donut
+        dark = ctk.get_appearance_mode() == "Dark"
+        cv.configure(bg=CARD[1] if dark else CARD[0])
+        cv.delete("all")
+        for w in self.legend.winfo_children():
+            w.destroy()
+        if not total:
+            cv.create_oval(10, 10, 140, 140, outline=FIELD[1 if dark else 0], width=22)
+        start = 90
+        for key, label, color in names:
+            n = acts.get(key, 0)
+            if not n:
+                continue
+            extent = -360 * n / total
+            cv.create_arc(10, 10, 140, 140, start=start, extent=extent - 0.01,
+                          style="arc", outline=color, width=22)
+            start += extent
+            r = ctk.CTkFrame(self.legend, fg_color="transparent")
+            r.pack(anchor="w", pady=2)
+            ctk.CTkFrame(r, width=10, height=10, corner_radius=3, fg_color=color).pack(
+                side="left")
+            ctk.CTkLabel(r, text=f"{T(label)} · {round(n / total * 100)}%",
+                         font=ctk.CTkFont(FONT, 12), text_color=SUBTLE, height=18).pack(
+                side="left", padx=8)
+        cv.create_text(75, 68, text=str(total), fill=TEXT[1 if dark else 0],
+                       font=(FONT, 20, "bold"))
+        cv.create_text(75, 92, text=T("actions"), fill=MUTED[1 if dark else 0],
+                       font=(FONT, 9))
 
     def draw_chart(self, animate=True, step=0):
         cv = self.chart
@@ -3727,35 +4152,41 @@ class App:
         dark = ctk.get_appearance_mode() == "Dark"
         cv.configure(bg=CARD[1] if dark else CARD[0])
         cv.delete("all")
+        n = getattr(self, "range_days", 14)
         days = self.cfg["stats"].get("days", {})
         keys = [time.strftime("%Y-%m-%d", time.localtime(time.time() - i * 86400))
-                for i in range(13, -1, -1)]
+                for i in range(n - 1, -1, -1)]
         vals = [days.get(k, 0) for k in keys]
         mx = max(vals + [1])
         steps = 12
         k = min(1.0, step / steps) if animate else 1.0
         k = 1 - (1 - k) ** 3
-        gap, base, top = 8, h - 26, 18
-        bw = (w - gap * 15) / 14
+        gap = 10 if n <= 14 else 5
+        base, top = h - 24, 20
+        bw = (w - gap * (n + 1)) / n
+        palette = [PURPLE, "#8E7CF8", BLUE, TEAL]
+        muted, text = MUTED[1 if dark else 0], TEXT[1 if dark else 0]
+        best = vals.index(max(vals)) if any(vals) else -1
         for i, v in enumerate(vals):
             x0 = gap + i * (bw + gap)
-            bh = (base - top) * v / mx * k
-            col = RAINBOW[i % (len(RAINBOW) - 1)]
+            col = AMBER if i == best else palette[i % len(palette)]
             if v:
-                r = min(8, bw / 2)
-                y0 = base - max(bh, 2 * r)
+                bh = max((base - top) * v / mx * k, 6)
+                r = min(7, bw / 2)
+                y0 = base - bh
                 cv.create_rectangle(x0, y0 + r, x0 + bw, base, fill=col, outline="")
                 cv.create_oval(x0, y0, x0 + bw, y0 + 2 * r, fill=col, outline="")
-                if k >= 1:
-                    cv.create_text(x0 + bw / 2, y0 - 9, text=str(v), fill=TEXT[1 if dark
-                                   else 0], font=(FONT, 9, "bold"))
+                if k >= 1 and bw > 14:
+                    cv.create_text(x0 + bw / 2, y0 - 9, text=str(v), fill=text,
+                                   font=(FONT, 9, "bold"))
             else:
-                cv.create_line(x0, base, x0 + bw, base, fill=MUTED[1 if dark else 0])
-            d = time.strptime(keys[i], "%Y-%m-%d")
-            cv.create_text(x0 + bw / 2, base + 13, text=time.strftime("%d", d),
-                           fill=MUTED[1 if dark else 0], font=(FONT, 9))
+                cv.create_line(x0, base, x0 + bw, base, fill=muted)
+            if n <= 14 or i % 3 == 0:
+                d = time.strptime(keys[i], "%Y-%m-%d")
+                cv.create_text(x0 + bw / 2, base + 13, text=str(d.tm_mday), fill=muted,
+                               font=(FONT, 9))
         if animate and step < steps:
-            self.root.after(30, lambda: self.draw_chart(True, step + 1))
+            self.root.after(28, lambda: self.draw_chart(True, step + 1))
 
     # ------------------------------------------------------------ help
     def open_github(self):
@@ -3854,7 +4285,9 @@ class App:
         self.cfg["theme"] = mode
         save_config(self.cfg)
         self.root.after(80, self.banner.redraw)
-        self.root.after(80, lambda: self.draw_chart(animate=False))
+        self.root.after(80, self.refresh_today)
+        if "stats" in self.pages:
+            self.root.after(80, lambda: (self.draw_chart(animate=False), self.draw_donut()))
 
     def toggle_key(self):
         show = "" if self.show_key.get() else "•"
@@ -3909,18 +4342,22 @@ class App:
             self.update_hotkey_state(False, msg)
 
     def update_hotkey_state(self, ok, msg):
-        hk = pretty_hotkey(self.cfg["hotkey"])
         if ok:
-            self.hk_state_lbl.configure(text=f"{T('Shortcut')} {hk} {T('ready')}",
-                                        text_color=MUTED)
-            self.hk_msg.configure(text="✓ " + T("Active"), text_color=OK)
+            n = 1 + sum(1 for k in ("write_hotkey", "translate_hotkey", "menu_hotkey")
+                        if self.cfg.get(k) and self.hotkeys[k].active)
+            self.hk_state_lbl.configure(text=f"{n} {T('shortcuts ready')}", text_color=MUTED)
+            if hasattr(self, "hk_msg"):
+                self.hk_msg.configure(text="✓ " + T("Active"), text_color=OK)
         else:
             self.hk_state_lbl.configure(text=T("Shortcut not active"), text_color=ERR)
-            self.hk_msg.configure(text=msg, text_color=ERR)
+            if hasattr(self, "hk_msg"):
+                self.hk_msg.configure(text=msg, text_color=ERR)
             self.toast(msg, "err")
         self.update_status_card()
 
     def current_inputs(self):
+        if not hasattr(self, "key_entry"):          # Settings page not built yet
+            return get_api_key(self.cfg), self.cfg["model"], self.cfg.get("mode", "Grammar")
         return (self.key_entry.get().strip(),
                 self.model_box.get().strip() or DEFAULT_MODELS[0],
                 self.mode_box.get() or "Grammar")
@@ -3937,11 +4374,17 @@ class App:
             try:
                 out = correct_text("this are a test sentense.", key, model, mode, self.cfg)
                 dt = time.time() - t0
-                self.ui(lambda: self.test_lbl.configure(
-                    text=f"✓ {T('Works')} ({dt:.1f}s): {out}", text_color=OK))
+                self.ui(lambda: (self.test_lbl.configure(
+                    text=f"✓ {T('Works')} ({dt:.1f}s): {out}", text_color=OK),
+                    self.key_pill.configure(fg_color=("#D5F5E8", "#123326")),
+                    self.key_pill.label.configure(text=T("Connected"),
+                                                  text_color=("#0E7A52", "#6EE7B7"))))
             except Exception as e:
                 msg = short_error(e)
-                self.ui(lambda: self.test_lbl.configure(text="✕ " + msg, text_color=ERR))
+                self.ui(lambda: (self.test_lbl.configure(text="✕ " + msg, text_color=ERR),
+                                 self.key_pill.configure(fg_color=("#FDE2E2", "#3A1F24")),
+                                 self.key_pill.label.configure(text=T("Problem"),
+                                                               text_color=ERR)))
 
         threading.Thread(target=worker, daemon=True).start()
 
@@ -3968,30 +4411,50 @@ class App:
 
         threading.Thread(target=worker, daemon=True).start()
 
-    def try_correct(self, action="fix"):
+    def try_correct(self, action=None):
+        action = action or self.try_modes.get(self.try_seg.get(), "fix")
         key, model, mode = self.current_inputs()
         text = self.try_in.get("1.0", "end-1c")
         if not key:
             self.show_page("settings")
             self.toast(T("Paste your Gemini API key first."), "err")
             return
+        label = self.try_btn.cget("text")
         self.try_btn.configure(state="disabled", text=T("Working…"))
-        cfg = dict(self.cfg, translate_to=self.lang_box.get().strip() or "English")
+        self.try_info.configure(text="")
+        lang = (self.lang_box.get().strip() if hasattr(self, "lang_box")
+                else self.cfg.get("translate_to", "English")) or "English"
+        cfg = dict(self.cfg, translate_to=lang)
+        t0 = time.time()
 
         def worker():
             try:
                 out = self.call_ai(text, build_system(action, cfg, mode), key=key, model=model)
+                dt = time.time() - t0
 
                 def done():
                     self.try_out.delete("1.0", "end")
-                    self.try_out.insert("1.0", out)
+                    changes = 0
+                    if action == "fix":
+                        for op, _a, b in word_diff(text, out):
+                            if op == "equal":
+                                self.try_out.insert("end", b)
+                            elif b:
+                                self.try_out.insert("end", b, "ins")
+                            if op != "equal" and _a.strip() + b.strip():
+                                changes += 1
+                        info = (f"{changes} {T('corrections')} · {dt:.1f} s" if changes
+                                else f"{T('Already correct ✓')} · {dt:.1f} s")
+                    else:
+                        self.try_out.insert("1.0", out)
+                        info = f"{T('Done ✓')} · {dt:.1f} s"
+                    self.try_info.configure(text=info)
                     self.toast(T("Done ✓"), "ok")
                 self.ui(done)
             except Exception as e:
                 msg = short_error(e)
                 self.ui(lambda: self.toast(msg, "err"))
-            self.ui(lambda: self.try_btn.configure(state="normal",
-                                                   text="✨  " + T("Fix grammar")))
+            self.ui(lambda: self.try_btn.configure(state="normal", text=label))
 
         threading.Thread(target=worker, daemon=True).start()
 
@@ -4119,10 +4582,10 @@ class App:
             self.hk_msg.configure(text="\n".join(problems), text_color=ERR)
         self.mode_box.configure(values=list(all_styles(self.cfg)))
         self.mode_box.set(self.cfg["mode"])
-        self.banner.set_chip(pretty_hotkey(new["hotkey"]))
         self.refresh_chips()
         self.model_lbl.configure(text=model)
-        self.mode_lbl.configure(text=f"{T('Style')}: {self.cfg['mode']}")
+        self.mode_lbl.configure(text=self.cfg["mode"])
+        self.lang_pill.label.configure(text=f"→ {self.cfg['translate_to']}")
         self.refresh_tray()
         self.toast(f"{T('Saved ✓')}  {model} · {self.cfg['mode']} · "
                    f"{pretty_hotkey(new['hotkey'])}", "ok")
@@ -4163,7 +4626,7 @@ class App:
                     model = better
                     self.cfg["model"] = better
                     save_config(self.cfg)
-                    self.ui(lambda: (self.model_box.set(better),
+                    self.ui(lambda: (hasattr(self, "model_box") and self.model_box.set(better),
                                      self.model_lbl.configure(text=better)))
                     return transform_text(text, k, better, system)
             except APIError as e:
@@ -4342,7 +4805,7 @@ class App:
             self.fixed_count += 1
             record_stats(self.cfg, kind, before, after)
             save_config(self.cfg)
-            self.ui(lambda: self.animate_count(self.fixed_count))
+            self.ui(self.refresh_today)
             if self.cfg.get("sound", True):
                 play_chime()
         self.add_history({"time": time.strftime("%H:%M"), "app": title, "action": kind,
@@ -4402,8 +4865,11 @@ class App:
 
     def refresh_account(self):
         acc = self.cfg.get("account", {})
+        name = acc.get("name") or acc.get("email", "")
+        initials = "".join(p[0] for p in name.split()[:2]).upper() or "?"
+        self.avatar.configure(text=initials if acc.get("email") else "")
         if acc.get("email"):
-            self.account_lbl.configure(text=f"● {acc.get('name', '')}")
+            self.account_lbl.configure(text=name[:22])
             if hasattr(self, "acc_lbl"):
                 self.acc_lbl.configure(text=f"{acc.get('name', '')}\n{acc['email']}")
         else:
@@ -4639,19 +5105,23 @@ class App:
         self.root.destroy()
 
     def run(self):
-        self.root.mainloop()
+        try:
+            self.root.mainloop()
+        except tk.TclError:
+            pass                    # window already destroyed by quit() - normal exit
 
 
 # ---------------------------------------------------------------- splash screen
 class SplashScreen:
-    """Borderless, colourful animated start-up screen (flowing gradient, glowing pulsing
-    logo, twinkling sparkles, progress bar). Shown before the main window is built."""
+    """Aurora splash: drifting violet / teal / amber light on a deep night ground, a
+    breathing logo with an orbiting dot, and a gradient progress bar that follows the
+    real start-up steps. Runs without a mainloop (pumped while the app builds)."""
     KEY = "#010203"            # transparent colour, gives the window rounded corners
-    STEPS = ["Starting up…", "Connecting to Gemini…", "Getting your shortcut ready…",
-             "Ready ✓"]
+    STEPS = ["Starting up…", "Ready ✓"]
 
-    def __init__(self, min_seconds: float = 1.6):
+    def __init__(self, min_seconds: float = 1.2):
         import math, random
+        from PIL import ImageFilter
         self.math = math
         self.t0 = time.time()
         self.min_seconds = min_seconds
@@ -4665,7 +5135,7 @@ class SplashScreen:
             except Exception:
                 pass
         self.sc = sc
-        W, H = int(540 * sc), int(330 * sc)
+        W, H = int(560 * sc), int(340 * sc)
         self.W, self.H = W, H
         sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
         self.root.geometry(f"{W}x{H}+{(sw - W) // 2}+{(sh - H) // 2}")
@@ -4680,99 +5150,81 @@ class SplashScreen:
                             highlightthickness=0, bd=0)
         self.cv.pack()
 
-        # flowing gradient, darkened towards the bottom for readable text
-        self.loop = W * 2
-        strip = gradient_strip(self.loop, H)
-        wide = Image.new("RGB", (self.loop + W, H))
-        wide.paste(strip, (0, 0))
-        wide.paste(strip.crop((0, 0, W, H)), (self.loop, 0))
-        shade = Image.linear_gradient("L").resize((W, H)).point(lambda v: int(v * 0.55))
-        self.wide = Image.composite(Image.new("RGB", wide.size, (14, 16, 34)), wide,
-                                    shade.resize(wide.size))
+        self.base = Image.new("RGB", (W, H), (10, 13, 24))
         r = int(26 * sc)
         self.mask = Image.new("L", (W, H), 0)
         ImageDraw.Draw(self.mask).rounded_rectangle((0, 0, W - 1, H - 1), r, fill=255)
         self.keybg = Image.new("RGB", (W, H), self.KEY)
-        # soft light blobs that drift over the gradient
         self.blobs = []
-        rnd = random.Random(3)
-        for col in ((255, 255, 255), (255, 214, 120), (140, 230, 255)):
-            d = int(rnd.uniform(170, 240) * sc)
+        for col, d, op, ph, sp in (((109, 92, 246), 330, 150, 0.0, 0.55),
+                                   ((33, 199, 180), 300, 115, 2.1, 0.45),
+                                   ((247, 178, 103), 220, 70, 4.0, 0.6)):
+            d = int(d * sc)
             g = Image.new("L", (d, d), 0)
-            ImageDraw.Draw(g).ellipse((d * .2, d * .2, d * .8, d * .8), fill=70)
-            from PIL import ImageFilter
-            g = g.filter(ImageFilter.GaussianBlur(d / 7))
-            self.blobs.append((Image.new("RGB", (d, d), col), g, d,
-                               rnd.uniform(0, 6.28), rnd.uniform(0.6, 1.1)))
+            ImageDraw.Draw(g).ellipse((d * .3, d * .3, d * .7, d * .7), fill=op)
+            g = g.filter(ImageFilter.GaussianBlur(d / 11))
+            self.blobs.append((Image.new("RGB", (d, d), col), g, d, ph, sp))
+        # logo frames (breathing) and the dashed orbit ring
+        self.logo_frames = []
+        ls = int(76 * sc)
+        try:
+            ico = Image.open(resource_path("app.ico")).convert("RGBA")
+        except Exception:
+            ico = brand_image(256).convert("RGBA")
+        for i in range(24):
+            k = 1 + 0.05 * math.sin(i / 24 * 2 * math.pi)
+            size = int(ls * k)
+            pad = int(34 * sc)
+            canvas = Image.new("RGBA", (size + pad * 2, size + pad * 2), (0, 0, 0, 0))
+            glow = Image.new("L", canvas.size, 0)
+            ImageDraw.Draw(glow).rounded_rectangle(
+                (pad, pad, pad + size, pad + size), int(size * .3),
+                fill=int(120 + 50 * math.sin(i / 24 * 2 * math.pi)))
+            glow = glow.filter(ImageFilter.GaussianBlur(16 * sc))
+            halo = Image.new("RGBA", canvas.size, (124, 108, 246, 0))
+            halo.putalpha(glow)
+            canvas.alpha_composite(halo)
+            canvas.alpha_composite(ico.resize((size, size), Image.LANCZOS), (pad, pad))
+            self.logo_frames.append(canvas)
+        rr = int(60 * sc)
+        ring = Image.new("RGBA", (rr * 2 + 4, rr * 2 + 4), (0, 0, 0, 0))
+        dr = ImageDraw.Draw(ring)
+        for a in range(0, 360, 12):
+            dr.arc((2, 2, rr * 2 + 2, rr * 2 + 2), a, a + 6, fill=(255, 255, 255, 70),
+                   width=max(1, int(2 * sc)))
+        self.ring, self.rr = ring, rr
+        self.cx, self.cy = W // 2, int(112 * sc)
+        # progress bar gradient
+        self.bx0, self.bx1 = int(48 * sc), W - int(48 * sc)
+        self.by = H - int(52 * sc)
+        bw, bh = self.bx1 - self.bx0, max(4, int(6 * sc))
+        self.bar_grad = gradient_strip(bw, bh, ["#7C6CF6", "#5B8CFF", "#21C7B4"]).convert("RGB")
+        self.bar_track = Image.new("RGB", (bw, bh), (34, 38, 64))
+        self.bar_mask = Image.new("L", (bw, bh), 0)
+        ImageDraw.Draw(self.bar_mask).rounded_rectangle((0, 0, bw - 1, bh - 1), bh // 2,
+                                                        fill=255)
         self.bg_photo = None
         self.bg_id = self.cv.create_image(0, 0, anchor="nw")
 
-        # logo with a white glow, pre-rendered at several sizes for the pulse
-        self.logo_frames = []
-        try:
-            from PIL import ImageFilter
-            ico = Image.open(resource_path("app.ico"))
-            ico = ico.convert("RGBA")
-            for i in range(24):
-                k = 1 + 0.06 * math.sin(i / 24 * 2 * math.pi)
-                size = int(92 * sc * k)
-                pad = int(50 * sc)
-                canvas = Image.new("RGBA", (size + pad * 2, size + pad * 2), (0, 0, 0, 0))
-                glow = Image.new("L", canvas.size, 0)
-                ImageDraw.Draw(glow).rounded_rectangle(
-                    (pad - 6, pad - 6, pad + size + 6, pad + size + 6), int(size * .28),
-                    fill=int(150 + 60 * math.sin(i / 24 * 2 * math.pi)))
-                glow = glow.filter(ImageFilter.GaussianBlur(14 * sc))
-                halo = Image.new("RGBA", canvas.size, (255, 255, 255, 0))
-                halo.putalpha(glow)
-                canvas.alpha_composite(halo)
-                canvas.alpha_composite(ico.resize((size, size), Image.LANCZOS), (pad, pad))
-                self.logo_frames.append(canvas)          # blended into the background
-        except Exception as e:
-            log(f"splash logo: {e!r}")
-
         f = lambda size, w="normal": (FONT, int(size), w)
-        x0 = int(200 * sc)
-        self.cv.create_text(x0 + 2, int(102 * sc) + 2, text="Gemini Grammar Fix", anchor="w",
-                            fill="#1A1440", font=f(25, "bold"))
-        self.cv.create_text(x0, int(102 * sc), text="Gemini Grammar Fix", anchor="w",
-                            fill="white", font=f(25, "bold"))
-        self.cv.create_text(x0, int(138 * sc), text="AI grammar fixer for every Windows app",
-                            anchor="w", fill="#F1F0FF", font=f(11))
-        self.chips = []
-        cx = x0
-        for label in ("Grammar ✓", "Spelling ✓", "Tone ✓"):
-            tid = self.cv.create_text(cx + int(12 * sc), int(176 * sc), text=label,
-                                      anchor="w", fill="#5B3FD6", font=f(10, "bold"))
-            bx = self.cv.bbox(tid) or (cx, 0, cx + int(80 * sc), 0)
-            pill = self.cv.create_polygon(self._pill(cx, int(163 * sc), bx[2] + int(12 * sc),
-                                                     int(189 * sc)), smooth=True,
-                                          fill="#FFFFFF", outline="", state="hidden")
-            self.cv.itemconfigure(tid, state="hidden")
-            self.cv.tag_raise(tid)
-            self.chips.append((pill, tid))
-            cx = bx[2] + int(22 * sc)
-
-        # progress bar
-        self.bx0, self.bx1 = int(40 * sc), W - int(40 * sc)
-        self.by0, self.by1 = H - int(70 * sc), H - int(60 * sc)
-        self.cv.create_polygon(self._pill(self.bx0, self.by0, self.bx1, self.by1),
-                               smooth=True, fill="#2A2350", outline="")
-        self.bar = self.cv.create_polygon(self._pill(self.bx0, self.by0, self.bx0 + 12,
-                                                     self.by1), smooth=True,
-                                          fill="white", outline="")
-        self.shine = self.cv.create_oval(0, 0, 0, 0, fill="#FFE9A8", outline="")
-        self.status = self.cv.create_text(self.bx0, H - int(36 * sc), text=self.STEPS[0],
-                                          anchor="w", fill="#E7E4FF", font=f(10))
-        self.cv.create_text(self.bx1, H - int(36 * sc), text=f"v{VERSION}", anchor="e",
-                            fill="#C9C3F5", font=f(10, "bold"))
-
+        self.cv.create_text(W // 2, int(210 * sc), text="Gemini Grammar Fix", fill="white",
+                            font=f(24, "bold"))
+        self.cv.create_text(W // 2, int(242 * sc), text=T("Fix, write and translate in "
+                                                          "every app"),
+                            fill="#C9CDE4", font=f(11))
+        self.status = self.cv.create_text(self.bx0, self.by + int(22 * sc), anchor="w",
+                                          text="", fill="#AEB5D0", font=f(10))
+        self.cv.create_text(self.bx1, self.by + int(22 * sc), anchor="e", text=f"v{VERSION}",
+                            fill="#AEB5D0", font=f(10, "bold"))
+        rnd = random.Random(5)
         self.sparks = []
-        for _ in range(16):
-            x, y = rnd.uniform(30 * sc, W - 30 * sc), rnd.uniform(24 * sc, H - 90 * sc)
-            item = self.cv.create_text(x, y, text=rnd.choice("✦✧⋆"), fill="white",
-                                       font=f(rnd.choice((8, 10, 12, 15))))
-            self.sparks.append([item, x, y, rnd.uniform(0.3, 0.9), rnd.uniform(0, 6.28)])
+        for _ in range(9):
+            x, y = rnd.uniform(40 * sc, W - 40 * sc), rnd.uniform(30 * sc, H - 90 * sc)
+            if abs(x - W / 2) < 160 * sc and y < 270 * sc:
+                continue
+            item = self.cv.create_text(x, y, text="✦", fill="white",
+                                       font=f(rnd.choice((8, 10, 13))))
+            self.sparks.append([item, rnd.uniform(0, 6.28), rnd.uniform(0.08, 0.16)])
         self.frame = 0
         self.done = False
         self.progress = 0.0
@@ -4780,7 +5232,7 @@ class SplashScreen:
         self.status_text = T(self.STEPS[0])
         self.root.deiconify()
         self._tick()
-        self.pump(0.25)                      # fade in before the heavy work starts
+        self.pump(0.22)                      # fade in before the heavy work starts
 
     def pump(self, seconds: float = 0.0):
         """Keep the animation running for a moment (no mainloop is used)."""
@@ -4798,80 +5250,61 @@ class SplashScreen:
         """Called by the app while it builds: real progress + a few animation frames."""
         self.target = max(self.target, min(1.0, p))
         self.status_text = text
-        self.pump(0.04)
-
-    def _pill(self, x1, y1, x2, y2):
-        r = (y2 - y1) / 2
-        return [x1 + r, y1, x2 - r, y1, x2, y1, x2, y1 + r, x2, y2 - r, x2, y2, x2 - r, y2,
-                x1 + r, y2, x1, y2, x1, y2 - r, x1, y1 + r, x1, y1]
+        self.pump(0.03)
 
     def _tick(self):
         if self.done:
             return
-        m, sc = self.math, self.sc
+        m, sc, W, H = self.math, self.sc, self.W, self.H
         self.frame += 1
         t = time.time() - self.t0
-        # background
-        off = int(t * 140 * sc) % self.loop
-        bg = self.wide.crop((off, 0, off + self.W, self.H))
+        bg = self.base.copy()
         for col, alpha, d, ph, sp in self.blobs:
-            x = int(self.W / 2 + m.cos(t * sp + ph) * self.W * 0.38 - d / 2)
-            y = int(self.H / 2 + m.sin(t * sp * 1.3 + ph) * self.H * 0.32 - d / 2)
+            x = int(W / 2 + m.cos(t * sp + ph) * W * 0.36 - d / 2)
+            y = int(H / 2 + m.sin(t * sp * 1.25 + ph) * H * 0.34 - d / 2)
             bg.paste(col, (x, y), alpha)
-        # logo pulse + gentle bob, blended into the frame (no reliance on Tk alpha)
-        if self.logo_frames:
-            lg = self.logo_frames[self.frame % len(self.logo_frames)]
-            cx, cy = int(110 * sc), int(128 * sc + 5 * sc * m.sin(t * 2.2))
-            bg = bg.convert("RGBA")
-            bg.alpha_composite(lg, (cx - lg.width // 2, cy - lg.height // 2))
-            bg = bg.convert("RGB")
+        bg = bg.convert("RGBA")
+        ring = self.ring.rotate(-t * 30, resample=Image.BICUBIC)
+        bg.alpha_composite(ring, (self.cx - ring.width // 2, self.cy - ring.height // 2))
+        lg = self.logo_frames[self.frame % len(self.logo_frames)]
+        bg.alpha_composite(lg, (self.cx - lg.width // 2, self.cy - lg.height // 2))
+        a = t * 2.0
+        ox, oy = self.cx + m.cos(a) * self.rr, self.cy + m.sin(a) * self.rr
+        dot = int(5 * sc)
+        d = ImageDraw.Draw(bg)
+        d.ellipse((ox - dot * 2, oy - dot * 2, ox + dot * 2, oy + dot * 2),
+                  fill=(126, 232, 219, 60))
+        d.ellipse((ox - dot, oy - dot, ox + dot, oy + dot), fill=(126, 232, 219, 255))
+        # progress
+        target = max(self.target, min(0.2, t / 2.0))
+        self.progress += (target - self.progress) * 0.22
+        bw = self.bar_grad.width
+        fillw = max(self.bar_grad.height, int(bw * self.progress))
+        track = self.bar_track.copy()
+        track.paste(self.bar_grad.crop((0, 0, fillw, self.bar_grad.height)), (0, 0))
+        bg = bg.convert("RGB")
+        bg.paste(track, (self.bx0, self.by), self.bar_mask)
         frame = Image.composite(bg, self.keybg, self.mask)
-        # master= matters: the main window (a second Tk) is built while this runs
         self.bg_photo = ImageTk.PhotoImage(frame, master=self.root)
         self.cv.itemconfigure(self.bg_id, image=self.bg_photo)
-        # sparkles drift up and twinkle
-        for s in self.sparks:
-            s[2] -= s[3] * sc
-            if s[2] < 20 * sc:
-                s[2] = self.H - 90 * sc
-            s[4] += 0.18
-            tw = (m.sin(s[4]) + 1) / 2
-            self.cv.coords(s[0], s[1] + 6 * m.sin(s[4] / 3), s[2])
-            self.cv.itemconfigure(s[0], fill="#FFFFFF" if tw > 0.5 else "#FFE9A8",
-                                  state="normal" if tw > 0.15 else "hidden")
-        # chips pop in one by one
-        for n, (pill, tid) in enumerate(self.chips):
-            if t > 0.45 + n * 0.35:
-                self.cv.itemconfigure(pill, state="normal")
-                self.cv.itemconfigure(tid, state="normal")
-        # progress eases towards the real build progress (set by step())
-        target = max(self.target, min(0.25, t / 2.0))
-        self.progress += (target - self.progress) * 0.22
-        p = self.progress
-        x2 = self.bx0 + max(12, (self.bx1 - self.bx0) * p)
-        self.cv.coords(self.bar, *self._pill(self.bx0, self.by0, x2, self.by1))
-        r = (self.by1 - self.by0)
-        self.cv.coords(self.shine, x2 - r * 1.1, self.by0 - r * 0.6, x2 + r * 0.1,
-                       self.by1 + r * 0.6)
         self.cv.itemconfigure(self.status, text=self.status_text)
-        # fade in
-        if t < 0.35:
-            self.root.attributes("-alpha", t / 0.35)
-        else:
-            self.root.attributes("-alpha", 1.0)
+        for s in self.sparks:
+            s[1] += s[2]
+            self.cv.itemconfigure(s[0], state="normal" if m.sin(s[1]) > -0.2 else "hidden")
+        self.root.attributes("-alpha", min(1.0, t / 0.25))
         self.root.after(33, self._tick)
 
     def close(self):
         """Finish the bar, respect the minimum time, then fade out and destroy."""
         self.target, self.status_text = 1.0, T(self.STEPS[-1])
         left = self.min_seconds - (time.time() - self.t0)
-        self.pump(max(0.35, left))
+        self.pump(max(0.3, left))
         self.done = True
         try:
             for a in range(10, -1, -2):
                 self.root.attributes("-alpha", a / 10)
                 self.root.update()
-                time.sleep(0.03)
+                time.sleep(0.025)
             self.root.destroy()
         except Exception:
             pass
@@ -4918,4 +5351,4 @@ if __name__ == "__main__":
         if IS_WIN:
             ctypes.windll.user32.MessageBoxW(0, f"{exc}\n\nDetails are in:\n{LOG_FILE}",
                                              APP_TITLE, 0x10)
-        raise
+        os._exit(1)          # don't leave a half-dead copy holding the single-copy lock

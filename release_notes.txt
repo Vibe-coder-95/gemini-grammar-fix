@@ -1,6 +1,7 @@
-- New setup wizard: choose where to install, desktop and Start menu shortcuts, start with Windows
-- Proper uninstaller: listed in Windows Settings > Apps, with the option to keep or delete your settings
-- New Write shortcut (Ctrl+Alt+W): type a request like "write a resignation letter", select it, and Gemini writes it in place (also in the Quick menu)
-- Fixed: the app could fail to open again after changing the app language
-- Faster start-up: the window is built while the splash screen shows, with real progress
-- Fixed splash screen glitches and faster History page
+- Brand-new "Aurora Glass" look: glass sidebar, colourful home banner with your shortcuts, live status, model and today's-fixes cards
+- Redesigned Try it box: switch between Fix, Write and Translate, with changes highlighted in green
+- New two-column Settings with big style buttons, clearer keys and shortcut sections
+- New Statistics: 7/14/30-day chart, time saved, your most common mistakes and a usage chart
+- Cleaner preview window (Before / After), quick menu, status bubble, splash screen and setup wizard
+- Faster start-up: only the Home page is built at launch, the other pages are prepared in the background
+- Fixed: restarting the app (e.g. after a language change) could leave an old copy running
