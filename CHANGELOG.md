@@ -4,6 +4,17 @@
 
 Older versions are kept here in case you need to go back. Installed apps update themselves automatically.
 
+## v4.1 - 2026-12-20
+
+[Download v4.1](https://github.com/Vibe-coder-95/gemini-grammar-fix/raw/main/download/versions/GeminiGrammarFix_v4.1.exe) · SHA-256: `59b1d813ddf7a5dfcf7ee7750dc8e49ce0137ba442307a9c851df40dde0ba347`
+
+- New setup wizard: choose where to install, desktop and Start menu shortcuts, start with Windows
+- Proper uninstaller: listed in Windows Settings > Apps, with the option to keep or delete your settings
+- New Write shortcut (Ctrl+Alt+W): type a request like "write a resignation letter", select it, and Gemini writes it in place (also in the Quick menu)
+- Fixed: the app could fail to open again after changing the app language
+- Faster start-up: the window is built while the splash screen shows, with real progress
+- Fixed splash screen glitches and faster History page
+
 ## v4.0 - 2026-12-19
 
 [Download v4.0](https://github.com/Vibe-coder-95/gemini-grammar-fix/raw/main/download/versions/GeminiGrammarFix_v4.0.exe) · SHA-256: `b1662159479d6a895504c9888d265ec188b2c390b66b0a5358f924f35262a994`
