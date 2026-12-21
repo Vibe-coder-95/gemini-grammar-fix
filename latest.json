@@ -1,8 +1,8 @@
 {
-  "version": "4.2",
-  "url": "https://github.com/Vibe-coder-95/gemini-grammar-fix/raw/main/download/versions/GeminiGrammarFix_v4.2.exe",
-  "sha256": "0f1d5652080791ae9ec49963cb2130749952f8619602cf08770444e00b8a033c",
-  "notes": "- Brand-new \"Aurora Glass\" look: glass sidebar, colourful home banner with your shortcuts, live status, model and today's-fixes cards\n- Redesigned Try it box: switch between Fix, Write and Translate, with changes highlighted in green\n- New two-column Settings with big style buttons, clearer keys and shortcut sections\n- New Statistics: 7/14/30-day chart, time saved, your most common mistakes and a usage chart\n- Cleaner preview window (Before / After), quick menu, status bubble, splash screen and setup wizard\n- Faster start-up: only the Home page is built at launch, the other pages are prepared in the background\n- Fixed: restarting the app (e.g. after a language change) could leave an old copy running",
+  "version": "4.3",
+  "url": "https://github.com/Vibe-coder-95/gemini-grammar-fix/raw/main/download/versions/GeminiGrammarFix_v4.3.exe",
+  "sha256": "f6cd5da4954afbd9a8f210c2eb3ba16b8d248e2e7b289cef789e0a4f5ef5c3b9",
+  "notes": "- Faster and smoother: the home banner animation now uses almost no CPU, and resizing the window no longer lags\n- Fits any window size: icon-only sidebar on small windows, Settings and Statistics reflow into fewer columns, Try it buttons always visible\n- Sharp and correctly sized on 125 % / 150 % Windows display scaling (no more overlapping text)\n- Fixed: the splash screen jumped to another spot while opening - it now stays in the centre\n- The home header no longer shows your name",
   "mandatory": false,
-  "published": "2026-12-20"
+  "published": "2026-12-21"
 }

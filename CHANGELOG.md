@@ -4,6 +4,16 @@
 
 Older versions are kept here in case you need to go back. Installed apps update themselves automatically.
 
+## v4.3 - 2026-12-21
+
+[Download v4.3](https://github.com/Vibe-coder-95/gemini-grammar-fix/raw/main/download/versions/GeminiGrammarFix_v4.3.exe) · SHA-256: `f6cd5da4954afbd9a8f210c2eb3ba16b8d248e2e7b289cef789e0a4f5ef5c3b9`
+
+- Faster and smoother: the home banner animation now uses almost no CPU, and resizing the window no longer lags
+- Fits any window size: icon-only sidebar on small windows, Settings and Statistics reflow into fewer columns, Try it buttons always visible
+- Sharp and correctly sized on 125 % / 150 % Windows display scaling (no more overlapping text)
+- Fixed: the splash screen jumped to another spot while opening - it now stays in the centre
+- The home header no longer shows your name
+
 ## v4.2 - 2026-12-20
 
 [Download v4.2](https://github.com/Vibe-coder-95/gemini-grammar-fix/raw/main/download/versions/GeminiGrammarFix_v4.2.exe) · SHA-256: `0f1d5652080791ae9ec49963cb2130749952f8619602cf08770444e00b8a033c`
