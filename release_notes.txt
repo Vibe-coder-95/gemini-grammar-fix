@@ -1,7 +1,5 @@
-- Brand-new "Aurora Glass" look: glass sidebar, colourful home banner with your shortcuts, live status, model and today's-fixes cards
-- Redesigned Try it box: switch between Fix, Write and Translate, with changes highlighted in green
-- New two-column Settings with big style buttons, clearer keys and shortcut sections
-- New Statistics: 7/14/30-day chart, time saved, your most common mistakes and a usage chart
-- Cleaner preview window (Before / After), quick menu, status bubble, splash screen and setup wizard
-- Faster start-up: only the Home page is built at launch, the other pages are prepared in the background
-- Fixed: restarting the app (e.g. after a language change) could leave an old copy running
+- Faster and smoother: the home banner animation now uses almost no CPU, and resizing the window no longer lags
+- Fits any window size: icon-only sidebar on small windows, Settings and Statistics reflow into fewer columns, Try it buttons always visible
+- Sharp and correctly sized on 125 % / 150 % Windows display scaling (no more overlapping text)
+- Fixed: the splash screen jumped to another spot while opening - it now stays in the centre
+- The home header no longer shows your name

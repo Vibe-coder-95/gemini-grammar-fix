@@ -35,7 +35,7 @@ except Exception:
 # ============================================================== constants
 APP_NAME = "GeminiGrammarFix"
 APP_TITLE = "Gemini Grammar Fix"
-VERSION = "4.2"
+VERSION = "4.3"
 CONFIG_DIR = Path(os.getenv("APPDATA", str(Path.home()))) / APP_NAME
 CONFIG_FILE = CONFIG_DIR / "config.json"
 HISTORY_FILE = CONFIG_DIR / "history.json"
@@ -112,6 +112,33 @@ ACTIVE_FILL = ("#E4E0FF", "#262158")
 HOVER = ("#E4E7F4", "#1B2140")
 FONT = "Segoe UI"
 IS_WIN = sys.platform == "win32"
+DPI_S = 1.0          # display scale (1.25 at 125 %, 1.5 at 150 %), set by init_dpi()
+
+
+def init_dpi():
+    """Turn on per-monitor DPI awareness BEFORE any window opens. Doing it later (as
+    CustomTkinter would) makes Windows move and resize windows that are already open -
+    that was the splash screen jumping on start-up."""
+    global DPI_S
+    if not IS_WIN:
+        return
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(2)
+    except Exception:
+        try:
+            ctypes.windll.user32.SetProcessDPIAware()
+        except Exception:
+            pass
+    try:
+        DPI_S = max(1.0, ctypes.windll.user32.GetDpiForSystem() / 96)
+    except Exception:
+        DPI_S = 1.0
+
+
+def px_font(size, weight="normal", s=None):
+    """A canvas font sized like CustomTkinter's: in pixels, times the display scale, so
+    drawn text and normal widgets always match (Tk's point sizes would scale twice)."""
+    return (FONT, -max(1, round(size * 4 / 3 * (DPI_S if s is None else s))), weight)
 
 
 # ============================================================== app language
@@ -1236,10 +1263,10 @@ class Overlay:
                 g = 4.5 * s
                 mark = "×" if state == "err" else "i"
                 self.c.create_text(cx, cy - (0 if mark == "i" else g * 0.1), text=mark,
-                                   fill="white", font=(FONT, int(13 * s), "bold"))
+                                   fill="white", font=px_font(13, "bold", s))
         msg = text if len(text) <= 34 else text[:33] + "…"
         self.c.create_text(cx + r + 10 * s, cy, text=msg, anchor="w", fill=fg,
-                           font=(FONT, int(10.5 * s), "bold"))
+                           font=px_font(10.5, "bold", s))
         mx, my = cursor_pos()
         sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
         x = min(max(0, mx + int(16 * s)), sw - w - 8)
@@ -1769,7 +1796,8 @@ class _Wizard:
         except Exception:
             pass
         # left rail
-        self.rail = tk.Canvas(self.root, width=230, height=self.H, highlightthickness=0, bd=0)
+        self.rail = tk.Canvas(self.root, width=int(230 * DPI_S), height=int(self.H * DPI_S),
+                              highlightthickness=0, bd=0)
         self.rail.pack(side="left", fill="y")
         self._rail_bg()
         right = ctk.CTkFrame(self.root, fg_color="transparent")
@@ -1805,7 +1833,8 @@ class _Wizard:
 
     def _rail_bg(self):
         from PIL import ImageFilter
-        w, h = 230, self.H
+        S = DPI_S
+        w, h = int(230 * S), int(self.H * S)
         top, bot = _hex("#2B2366"), _hex("#14374A")
         img = Image.new("RGB", (w, h))
         dr = ImageDraw.Draw(img)
@@ -1814,20 +1843,20 @@ class _Wizard:
             dr.line((0, y, w, y), fill=tuple(int(top[i] + (bot[i] - top[i]) * k)
                                               for i in range(3)))
         glow = Image.new("L", (w, h), 0)
-        ImageDraw.Draw(glow).ellipse((-90, h - 240, 200, h + 40), fill=110)
-        glow = glow.filter(ImageFilter.GaussianBlur(50))
+        ImageDraw.Draw(glow).ellipse((-90 * S, h - 240 * S, 200 * S, h + 40 * S), fill=110)
+        glow = glow.filter(ImageFilter.GaussianBlur(50 * S))
         img.paste((33, 199, 180), (0, 0), glow)
         self._rail_img = ImageTk.PhotoImage(img)
         self.rail.create_image(0, 0, image=self._rail_img, anchor="nw")
-        self._rail_logo = ctk.CTkImage(brand_image(64), size=(38, 38))
-        self._logo_tk = ImageTk.PhotoImage(brand_image(38))
-        self.rail.create_image(26, 30, image=self._logo_tk, anchor="nw")
+        self._logo_tk = ImageTk.PhotoImage(brand_image(int(38 * S)))
+        self.rail.create_image(26, 30, image=self._logo_tk, anchor="nw", tags="rail")
         self.rail.create_text(74, 38, text="Gemini", anchor="w", fill="white",
-                              font=(FONT, 12, "bold"))
+                              font=px_font(12, "bold"), tags="rail")
         self.rail.create_text(74, 58, text="Grammar Fix", anchor="w", fill="white",
-                              font=(FONT, 12, "bold"))
-        self.rail.create_text(26, h - 30, text=f"Version {VERSION}",
-                              anchor="w", fill="#B7BCD6", font=(FONT, 9))
+                              font=px_font(12, "bold"), tags="rail")
+        self.rail.create_text(26, self.H - 30, text=f"Version {VERSION}",
+                              anchor="w", fill="#B7BCD6", font=px_font(9), tags="rail")
+        self.rail.scale("rail", 0, 0, S, S)
 
     def set_dots(self, n, total):
         """Update the step rail: done steps get a green tick, the current one is white."""
@@ -1847,16 +1876,17 @@ class _Wizard:
                 cv.create_oval(26, y - 14, 54, y + 14, fill="white", outline="",
                                tags="steps")
                 cv.create_text(40, y, text=str(i + 1), fill="#2B2366",
-                               font=(FONT, 10, "bold"), tags="steps")
+                               font=px_font(10, "bold"), tags="steps")
                 color, weight = "white", "bold"
             else:
                 cv.create_oval(26, y - 14, 54, y + 14, fill="", outline="#7A7FA6",
                                width=1.5, tags="steps")
-                cv.create_text(40, y, text=str(i + 1), fill="#9AA0BE", font=(FONT, 10),
+                cv.create_text(40, y, text=str(i + 1), fill="#9AA0BE", font=px_font(10),
                                tags="steps")
                 color, weight = "#9AA0BE", "normal"
-            cv.create_text(68, y, text=name, anchor="w", fill=color, font=(FONT, 11, weight),
+            cv.create_text(68, y, text=name, anchor="w", fill=color, font=px_font(11, weight),
                            tags="steps")
+        cv.scale("steps", 0, 0, DPI_S, DPI_S)
 
     def _poll(self):
         try:
@@ -2765,20 +2795,26 @@ def gradient_strip(width: int, height: int, colors=RAINBOW) -> Image.Image:
 
 
 class AnimatedBanner(tk.Canvas):
-    """Flowing rainbow gradient with drifting sparkles, title, subtitle and hotkey chip."""
-    FPS_MS = 50
+    """Flowing aurora gradient with drifting sparkles, greeting, title, subtitle and
+    shortcut chips. The gradient image is rendered once and only slid sideways, so the
+    animation costs almost no CPU. Everything is scaled for the display (125 %, 150 %…)."""
+    FPS_MS = 40
 
     def __init__(self, master, height, title, subtitle, chip_text, greeting="", chips=None):
-        super().__init__(master, height=height, highlightthickness=0, bd=0, bg="#6D5CF6")
+        self.S = DPI_S
+        super().__init__(master, height=int(height * self.S), highlightthickness=0, bd=0,
+                         bg="#6D5CF6")
         self.title, self.subtitle, self.chip_text = title, subtitle, chip_text
         self.greeting, self.chips = greeting, chips or []
-        self.h = height
+        self.lh = height                       # logical height
+        self.h = int(height * self.S)          # real pixels
         self.w = 0
         self.offset = 0
-        self.strip = None
+        self.loop = 1
         self.photo = None
         self.img_id = None
         self.sparks = []
+        self._job = None
         self.bind("<Configure>", self._resize)
         self.after(200, self._tick)
 
@@ -2789,28 +2825,45 @@ class AnimatedBanner(tk.Canvas):
     def redraw(self):
         self._draw_static()
 
-    def _resize(self, event):
-        if event.width < 20 or event.width == self.w:
+    def set_height(self, height):
+        """Make the banner shorter or taller (used by the responsive layout)."""
+        if height == self.lh:
             return
-        self.w = event.width
+        self.lh, self.h = height, int(height * self.S)
+        self.configure(height=self.h)
+        if self.w:
+            self._rebuild(self.w)
+
+    def _resize(self, event):
+        if event.width < 20 or (event.width == self.w and self.photo):
+            return
+        if self._job:
+            self.after_cancel(self._job)
+        # first draw right away, later resizes are batched so dragging stays smooth
+        delay = 1 if not self.photo else 70
+        self._job = self.after(delay, lambda w=event.width: self._rebuild(w))
+
+    def _rebuild(self, width):
+        self._job = None
+        self.w = width
         loop = self.w * 2
-        self.strip = gradient_strip(loop, self.h, AURORA)
-        self.strip_wide = Image.new("RGB", (loop + self.w, self.h))
-        self.strip_wide.paste(self.strip, (0, 0))
-        self.strip_wide.paste(self.strip.crop((0, 0, self.w, self.h)), (loop, 0))
+        strip = gradient_strip(loop, self.h, AURORA)
+        wide = Image.new("RGB", (loop + self.w, self.h))
+        wide.paste(strip, (0, 0))
+        wide.paste(strip.crop((0, 0, self.w, self.h)), (loop, 0))
         self.loop = loop
+        self.offset %= loop
         self.delete("all")
-        self.photo = ImageTk.PhotoImage(self.strip_wide.crop((0, 0, self.w, self.h)))
-        self.img_id = self.create_image(0, 0, image=self.photo, anchor="nw")
+        self.photo = ImageTk.PhotoImage(wide)
+        self.img_id = self.create_image(-self.offset, 0, image=self.photo, anchor="nw")
         rnd = __import__("random").Random(7)
         self.sparks = []
-        for _ in range(14 if self.h >= 40 else 0):
+        for _ in range(12 if self.h >= 40 else 0):
             x, y = rnd.uniform(0, self.w), rnd.uniform(0, self.h)
-            size = rnd.choice((7, 9, 11, 14))
-            speed = rnd.uniform(0.25, 0.8)
-            item = self.create_text(x, y, text="✦", fill="white",
-                                    font=(FONT, size), tags="spark")
-            self.sparks.append([item, x, y, speed, rnd.uniform(0, 6.28)])
+            item = self.create_text(x, y, text="✦", fill="white", tags="spark",
+                                    font=px_font(rnd.choice((7, 9, 11, 13))))
+            self.sparks.append([item, x, y, rnd.uniform(0.25, 0.8) * self.S,
+                                rnd.uniform(0, 6.28)])
         self._draw_static()
 
     def _round(self, x1, y1, x2, y2, r, **kw):
@@ -2819,83 +2872,98 @@ class AnimatedBanner(tk.Canvas):
         return self.create_polygon(pts, smooth=True, tags="static", **kw)
 
     def _text_w(self, text, font):
-        tid = self.create_text(0, -200, text=text, font=font)
+        tid = self.create_text(0, -500, text=text, font=font)
         bx = self.bbox(tid)
         self.delete(tid)
-        return (bx[2] - bx[0]) if bx else 8 * len(text)
+        return (bx[2] - bx[0]) if bx else 8 * len(text) * self.S
+
+    def _fit(self, text, font, max_w):
+        """Shorten text with … so it never runs off the banner."""
+        if self._text_w(text, font) <= max_w:
+            return text
+        lo, hi = 0, len(text)
+        while lo < hi:
+            mid = (lo + hi + 1) // 2
+            if self._text_w(text[:mid].rstrip() + "…", font) <= max_w:
+                lo = mid
+            else:
+                hi = mid - 1
+        return text[:lo].rstrip() + "…"
 
     def _draw_chips(self, y):
         """Shortcut chips: a label then white keycaps, e.g.  Fix [Ctrl][Shift][G]."""
-        x = 28
-        kf, lf = (FONT, 9, "bold"), (FONT, 10, "bold")
+        S = self.S
+        x = 28 * S
+        kf, lf = px_font(9, "bold"), px_font(10, "bold")
+        ch = 32 * S
         for label, keys in self.chips:
             if not keys:
                 continue
             lw = self._text_w(label, lf)
-            kws = [self._text_w(k, kf) + 12 for k in keys]
-            width = 12 + lw + 8 + sum(kws) + 4 * (len(keys) - 1) + 10
-            if x + width > self.w - 12:
+            kws = [self._text_w(k, kf) + 12 * S for k in keys]
+            width = 12 * S + lw + 8 * S + sum(kws) + 4 * S * (len(keys) - 1) + 10 * S
+            if x + width > self.w - 12 * S:
                 break
-            self._round(x, y, x + width, y + 32, 12, fill="#1A1642", outline="#8F84F0")
-            self.create_text(x + 12, y + 16, text=label, anchor="w", fill="white", font=lf,
-                             tags="static")
-            kx = x + 12 + lw + 8
+            self._round(x, y, x + width, y + ch, 12 * S, fill="#1A1642", outline="#8F84F0")
+            self.create_text(x + 12 * S, y + ch / 2, text=label, anchor="w", fill="white",
+                             font=lf, tags="static")
+            kx = x + 12 * S + lw + 8 * S
             for k, kw in zip(keys, kws):
-                self._round(kx, y + 7, kx + kw, y + 25, 5, fill="#FFFFFF", outline="")
-                self.create_text(kx + kw / 2, y + 16, text=k, fill="#2C2560", font=kf,
+                self._round(kx, y + 7 * S, kx + kw, y + ch - 7 * S, 5 * S, fill="#FFFFFF",
+                            outline="")
+                self.create_text(kx + kw / 2, y + ch / 2, text=k, fill="#2C2560", font=kf,
                                  tags="static")
-                kx += kw + 4
-            x += width + 8
+                kx += kw + 4 * S
+            x += width + 8 * S
 
     def _draw_static(self):
         self.delete("static")
         if not self.w:
             return
-        top = 0
+        S, compact = self.S, self.lh < 160
+        x, max_w = 28 * S, self.w - 56 * S
+        if compact:
+            gy, ty, sy, cy = 20, 44, 70, self.lh - 44
+            tf = px_font(20, "bold")
+        else:
+            gy, ty, sy, cy = 26, 50, 82, self.lh - 48
+            tf = px_font(22, "bold")
         if self.greeting:
-            self.create_text(28, 26, text=self.greeting, anchor="w", fill="#DCD8FF",
-                             font=(FONT, 10, "bold"), tags="static")
-            top = 14
-        self.create_text(28, 36 + top, text=self.title, anchor="w", fill="white",
-                         font=(FONT, 22, "bold"), tags="static")
-        self.create_text(28, 68 + top, text=self.subtitle, anchor="w", fill="#F3F4FF",
-                         font=(FONT, 11), tags="static")
+            self.create_text(x, gy * S, text=self.greeting, anchor="w", fill="#DCD8FF",
+                             font=px_font(10, "bold"), tags="static")
+        else:
+            ty, sy = ty - 8, sy - 6
+        self.create_text(x, ty * S, text=self._fit(self.title, tf, max_w), anchor="w",
+                         fill="white", font=tf, tags="static")
+        sf = px_font(11)
+        self.create_text(x, sy * S, text=self._fit(self.subtitle, sf, max_w), anchor="w",
+                         fill="#F3F4FF", font=sf, tags="static")
         if self.chips:
-            self._draw_chips(self.h - 48)
+            self._draw_chips(cy * S)
             self.tag_raise("static")
             return
         if self.chip_text:
-            x1, y1, ch = 28, self.h - 50, 34
-            tid = self.create_text(0, -100, text="⌨  " + self.chip_text,
-                                   font=(FONT, 11, "bold"))
-            bx = self.bbox(tid)
-            self.delete(tid)
-            x2, r = x1 + (bx[2] - bx[0] if bx else 160) + 30, ch / 2
-            pts = [x1 + r, y1, x2 - r, y1, x2, y1, x2, y1 + r, x2, y1 + ch - r, x2, y1 + ch,
-                   x2 - r, y1 + ch, x1 + r, y1 + ch, x1, y1 + ch, x1, y1 + ch - r,
-                   x1, y1 + r, x1, y1]
-            self.create_polygon(pts, smooth=True, fill="white", outline="", tags="static")
-            self.create_text(x1 + 15, y1 + ch / 2, text="⌨  " + self.chip_text, anchor="w",
-                             fill="#3B3FD8", font=(FONT, 11, "bold"), tags="static")
+            f = px_font(11, "bold")
+            x1, ch = x, 34 * S
+            y1 = self.h - 50 * S
+            x2, r = x1 + self._text_w("⌨  " + self.chip_text, f) + 30 * S, ch / 2
+            self._round(x1, y1, x2, y1 + ch, r, fill="white", outline="")
+            self.create_text(x1 + 15 * S, y1 + ch / 2, text="⌨  " + self.chip_text,
+                             anchor="w", fill="#3B3FD8", font=f, tags="static")
         self.tag_raise("static")
 
     def _tick(self):
         try:
-            if self.w and self.winfo_viewable():
-                self.offset = (self.offset + 2) % self.loop
-                self.photo = ImageTk.PhotoImage(
-                    self.strip_wide.crop((self.offset, 0, self.offset + self.w, self.h)))
-                self.itemconfigure(self.img_id, image=self.photo)
+            if self.w and self.img_id and self.winfo_viewable():
                 import math
+                self.offset = (self.offset + 1.6 * self.S) % self.loop
+                self.coords(self.img_id, -self.offset, 0)     # slide, don't re-render
                 for s in self.sparks:
                     s[2] -= s[3]
-                    s[4] += 0.06
+                    s[4] += 0.05
                     if s[2] < -10:
                         s[2] = self.h + 10
-                    self.coords(s[0], s[1] + math.sin(s[4]) * 6, s[2])
-                    self.itemconfigure(s[0], fill="white" if math.sin(s[4] * 1.7) > -0.3
-                                       else "#DCD6FF")
-                self.tag_raise("static")
+                    self.coords(s[0], s[1] + math.sin(s[4]) * 6 * self.S, s[2])
         except tk.TclError:
             return
         self.after(self.FPS_MS, self._tick)
@@ -3377,7 +3445,7 @@ class App:
             self.root.attributes("-alpha", 0.0)
         self.root.title(APP_TITLE)
         self.root.geometry("900x640")
-        self.root.minsize(820, 600)
+        self.root.minsize(780, 600)
         try:
             self.root.iconbitmap(resource_path("app.ico"))
         except Exception:
@@ -3468,8 +3536,11 @@ class App:
 
         # sidebar (glass panel)
         wrap = ctk.CTkFrame(self.root, fg_color="transparent", width=236)
+        self.side_wrap = wrap
         wrap.grid(row=0, column=0, rowspan=2, sticky="nsw", padx=(14, 0), pady=14)
         wrap.grid_propagate(False)
+        wrap.pack_propagate(False)          # the width is ours, not the buttons'
+
         side = ctk.CTkFrame(wrap, corner_radius=22, fg_color=SIDEBAR, border_width=1,
                             border_color=CARD_BORDER)
         side.pack(fill="both", expand=True)
@@ -3479,22 +3550,26 @@ class App:
         ctk.CTkLabel(head, image=logo, text="").pack(side="left")
         tbox = ctk.CTkFrame(head, fg_color="transparent")
         tbox.pack(side="left", padx=10)
+        self.side_head, self.side_title = head, tbox
         ctk.CTkLabel(tbox, text="Gemini", font=ctk.CTkFont(FONT, 16, "bold"),
                      text_color=TEXT, height=20).pack(anchor="w")
         ctk.CTkLabel(tbox, text="Grammar Fix", font=ctk.CTkFont(FONT, 12),
                      text_color=MUTED, height=16).pack(anchor="w")
 
         self.nav = {}
+        self.nav_text = {}
         for key, icon, label in (("home", "⌂", "Home"), ("settings", "⚙", "Settings"),
                                  ("history", "↺", "History"), ("stats", "▥", "Stats"),
                                  ("help", "?", "Help")):
             b = ctk.CTkButton(side, text=f"  {icon}    {T(label)}", anchor="w", height=44,
+                              width=40,
                               corner_radius=14, font=ctk.CTkFont(FONT, 14),
                               fg_color="transparent", text_color=SUBTLE,
                               hover_color=HOVER, border_width=1, border_color=SIDEBAR,
                               command=lambda k=key: self.show_page(k))
             b.pack(fill="x", padx=12, pady=2)
             self.nav[key] = b
+            self.nav_text[key] = (icon, f"  {icon}    {T(label)}")
 
         bottom = ctk.CTkFrame(side, fg_color="transparent")
         bottom.pack(side="bottom", fill="x", padx=12, pady=16)
@@ -3506,7 +3581,12 @@ class App:
             text_color=TEXT, font=ctk.CTkFont(FONT, 12), command=self.set_theme)
         self.theme_seg.set(self.theme_names[self.cfg["theme"]])
         self.theme_seg.pack(fill="x")
+        self.theme_btn = ctk.CTkButton(bottom, text="◐", width=40, height=34,
+                                       corner_radius=12, fg_color=FIELD, hover_color=HOVER,
+                                       text_color=TEXT, font=ctk.CTkFont(FONT, 15),
+                                       command=self.cycle_theme)
         me = ctk.CTkFrame(bottom, fg_color="transparent")
+        self.me_row = me
         me.pack(fill="x", pady=(14, 0))
         self.avatar = ctk.CTkLabel(me, text="", width=34, height=34, corner_radius=17,
                                    fg_color=("#DCD8FF", "#2A3150"), text_color="#8F84F0",
@@ -3514,6 +3594,7 @@ class App:
         self.avatar.pack(side="left")
         mebox = ctk.CTkFrame(me, fg_color="transparent")
         mebox.pack(side="left", padx=9, fill="x", expand=True)
+        self.me_box = mebox
         self.account_lbl = ctk.CTkLabel(mebox, text="", text_color=TEXT, anchor="w",
                                         font=ctk.CTkFont(FONT, 12, "bold"), height=16)
         self.account_lbl.pack(anchor="w", fill="x")
@@ -3535,12 +3616,127 @@ class App:
         self.statusbar.grid(row=1, column=1, sticky="ew", padx=24, pady=(0, 10))
         self.current_page = None
         self.show_page("home")
+        self.layout = {"side": False, "narrow": False, "short": False}
+        self._lay_job = None
+        self.root.bind("<Configure>", self._on_root_resize, add="+")
+        self.apply_layout()
+
+    # ------------------------------------------------------------ responsive layout
+    def _on_root_resize(self, event):
+        if event.widget is not self.root:
+            return
+        if self._lay_job:
+            self.root.after_cancel(self._lay_job)
+        self._lay_job = self.root.after(80, self.apply_layout)
+
+    def _logical_size(self):
+        try:
+            sc = ctk.ScalingTracker.get_window_scaling(self.root)
+        except Exception:
+            sc = 1.0
+        return self.root.winfo_width() / sc, self.root.winfo_height() / sc
+
+    def apply_layout(self, force=False):
+        """Fit everything to the window: icon-only sidebar when narrow, stacked
+        settings/stat cards, a shorter banner on short windows."""
+        self._lay_job = None
+        w, h = self._logical_size()
+        if w < 100:                                  # not laid out yet
+            w, h = 900, 640
+        side = w < 1000
+        content = w - (78 if side else 236) - 60
+        new = {"side": side, "narrow": content < 720, "short": h < 700,
+               "pills": content < 760}
+        old = self.layout
+        self.layout = new
+        if force or new["side"] != old["side"]:
+            self._compact_sidebar(new["side"])
+        if force or new.get("pills") != old.get("pills"):
+            if new["pills"]:
+                self.mode_pill.pack_configure(side="top", anchor="w")
+                self.lang_pill.pack_configure(side="top", anchor="w", padx=0, pady=(4, 0))
+            else:
+                self.mode_pill.pack_configure(side="left")
+                self.lang_pill.pack_configure(side="left", padx=6, pady=0)
+        if force or new["short"] != old["short"]:
+            short = new["short"]
+            self.banner.set_height(132 if short else 176)
+            pad = 10 if short else 16           # tighter cards on short windows
+            for head in self.tile_heads:
+                head.pack_configure(pady=(pad, 0))
+            self.hk_state_lbl.pack_configure(pady=(2, pad))
+            self.trend_lbl.pack_configure(pady=(0, pad))
+            self.pills_row.pack_configure(pady=(4, pad))
+            if short:
+                self.try_sub.pack_forget()
+            else:
+                self.try_sub.pack(anchor="w")
+        for name in ("settings", "stats"):
+            if name in self.pages and (force or new["narrow"] != old["narrow"]
+                                       or getattr(self, f"_{name}_narrow", None) is None):
+                getattr(self, f"_relayout_{name}")(new["narrow"])
+
+    def _compact_sidebar(self, on):
+        self.side_wrap.configure(width=78 if on else 236)
+        if on:
+            self.side_title.pack_forget()
+            self.theme_seg.pack_forget()
+            self.theme_btn.pack(before=self.me_row)
+            self.me_box.pack_forget()
+            self.avatar.pack_configure(side="top")
+        else:
+            self.avatar.pack_configure(side="left")
+            self.side_title.pack(side="left", padx=10)
+            self.theme_btn.pack_forget()
+            self.theme_seg.pack(fill="x", before=self.me_row)
+            self.me_box.pack(side="left", padx=9, fill="x", expand=True)
+        for key, b in self.nav.items():
+            icon, full = self.nav_text[key]
+            b.configure(text=icon if on else full, anchor="center" if on else "w")
+
+    def cycle_theme(self):
+        order = ["light", "dark", "system"]
+        nxt = order[(order.index(self.cfg.get("theme", "dark")) + 1) % 3]
+        self.theme_seg.set(self.theme_names[nxt])
+        self.set_theme(self.theme_names[nxt])
+
+    def _relayout_settings(self, narrow):
+        self._settings_narrow = narrow
+        left, right = self.settings_cols
+        if narrow:
+            left.grid(row=1, column=0, columnspan=2, sticky="new", padx=0)
+            right.grid(row=2, column=0, columnspan=2, sticky="new", padx=0)
+        else:
+            left.grid(row=1, column=0, columnspan=1, sticky="new", padx=(0, 7))
+            right.grid(row=1, column=1, columnspan=1, sticky="new", padx=(7, 0))
+
+    def _relayout_stats(self, narrow):
+        self._stats_narrow = narrow
+        for i, t in enumerate(self.stat_cards):
+            if narrow:
+                t.grid(row=1 + i // 2, column=(i % 2) * 2, columnspan=2, sticky="nsew",
+                       pady=(14 if i < 2 else 6, 6),
+                       padx=(0, 6) if i % 2 == 0 else (6, 0))
+            else:
+                t.grid(row=1, column=i, columnspan=1, sticky="nsew", pady=(14, 7),
+                       padx=(0 if i == 0 else 6, 0 if i == 3 else 6))
+        self.chart_card.grid(row=3, column=0, columnspan=4, sticky="ew", pady=7)
+        if narrow:
+            self.mist_card.grid(row=4, column=0, columnspan=4, sticky="nsew", pady=7, padx=0)
+            self.use_card.grid(row=5, column=0, columnspan=4, sticky="nsew", pady=7, padx=0)
+        else:
+            self.mist_card.grid(row=4, column=0, columnspan=2, sticky="nsew", pady=7,
+                                padx=(0, 7))
+            self.use_card.grid(row=4, column=2, columnspan=2, sticky="nsew", pady=7,
+                               padx=(7, 0))
 
     def ensure_page(self, name):
         if name not in self.pages:
             t = time.time()
             self.pages[name] = self.builders[name]()
             log(f"built {name} page in {time.time() - t:.2f}s")
+            if name in ("settings", "stats") and hasattr(self, "layout"):
+                getattr(self, f"_relayout_{name}")(self.layout["narrow"])
             if name == "settings":
                 self.refresh_account()
                 self.update_hotkey_state(self.hotkey.active, "")
@@ -3578,8 +3774,7 @@ class App:
         h = time.localtime().tm_hour
         part = T("Good morning") if h < 12 else T("Good afternoon") if h < 17 else \
             T("Good evening")
-        name = (self.cfg.get("account", {}).get("name") or "").split(" ")[0]
-        return f"{part}, {name}" if name else part
+        return part
 
     def chip_list(self):
         out = []
@@ -3603,8 +3798,12 @@ class App:
         def tile(col, label, padx):
             t = card(page)
             t.grid(row=1, column=col, sticky="nsew", padx=padx)
-            section_label(t, T(label)).pack(anchor="w", padx=20, pady=(16, 0))
+            head = section_label(t, T(label))
+            head.pack(anchor="w", padx=20, pady=(16, 0))
+            self.tile_heads.append(head)
             return t
+
+        self.tile_heads = []
 
         s1 = tile(0, "STATUS", (0, 7))
         row = ctk.CTkFrame(s1, fg_color="transparent")
@@ -3626,6 +3825,7 @@ class App:
         self.model_lbl.pack(anchor="w", padx=20, pady=(6, 0))
         pills = ctk.CTkFrame(s2, fg_color="transparent")
         pills.pack(anchor="w", padx=20, pady=(4, 16))
+        self.pills_row = pills
         self.mode_pill = pill(pills, f"{self.cfg['mode']}", ("#E4E0FF", "#2A2560"),
                               ("#4B3FC9", "#C9C0FF"))
         self.mode_pill.pack(side="left")
@@ -3640,7 +3840,8 @@ class App:
         self.count_lbl = ctk.CTkLabel(row, text="0", font=ctk.CTkFont(FONT, 30, "bold"),
                                       text_color=AMBER, height=40)
         self.count_lbl.pack(side="left")
-        self.spark = tk.Canvas(row, width=120, height=36, highlightthickness=0, bd=0)
+        self.spark = tk.Canvas(row, width=int(120 * DPI_S), height=int(36 * DPI_S),
+                               highlightthickness=0, bd=0)
         self.spark.pack(side="right")
         self.trend_lbl = ctk.CTkLabel(s3, text="", font=ctk.CTkFont(FONT, 12),
                                       text_color=MUTED, height=18)
@@ -3657,8 +3858,9 @@ class App:
         tb.pack(side="left")
         ctk.CTkLabel(tb, text=T("Try it"), font=ctk.CTkFont(FONT, 16, "bold"),
                      text_color=TEXT, height=22).pack(anchor="w")
-        ctk.CTkLabel(tb, text=T("Paste text to test your key and style"),
-                     font=ctk.CTkFont(FONT, 12), text_color=MUTED, height=16).pack(anchor="w")
+        self.try_sub = ctk.CTkLabel(tb, text=T("Paste text to test your key and style"),
+                                    font=ctk.CTkFont(FONT, 12), text_color=MUTED, height=16)
+        self.try_sub.pack(anchor="w")
         self.try_modes = {T("Fix"): "fix", T("Write"): "write", T("Translate"): "translate"}
         self.try_seg = ctk.CTkSegmentedButton(
             top, values=list(self.try_modes), height=34, corner_radius=12,
@@ -3676,7 +3878,7 @@ class App:
         section_label(boxes, T("Result"), color=(TEAL, "#7EE8DB")).grid(row=0, column=1,
                                                                        sticky="w", padx=6)
         self.try_in = ctk.CTkTextbox(boxes, corner_radius=14, font=ctk.CTkFont(FONT, 13),
-                                     border_width=1, border_color=CARD_BORDER, height=80,
+                                     border_width=1, border_color=CARD_BORDER, height=60,
                                      wrap="word", fg_color=FIELD, text_color=SUBTLE)
         self.try_in.grid(row=1, column=0, sticky="nsew", padx=(0, 6), pady=(4, 0))
         self.try_in.insert("1.0", "hi team, i wanted to let you know that the meeting have "
@@ -3684,12 +3886,12 @@ class App:
                                   "and let me know if their is any questions.")
         self.try_out = ctk.CTkTextbox(boxes, corner_radius=14, font=ctk.CTkFont(FONT, 13),
                                       border_width=1, border_color=(TEAL, "#1F5E5A"),
-                                      height=80, wrap="word",
+                                      height=60, wrap="word",
                                       fg_color=("#EEFAF8", "#0E2026"), text_color=TEXT)
         self.try_out.grid(row=1, column=1, sticky="nsew", padx=(6, 0), pady=(4, 0))
         self.try_out.tag_config("ins", foreground="#34D399")
         row = ctk.CTkFrame(t, fg_color="transparent")
-        row.pack(fill="x", padx=20, pady=14)
+        row.pack(fill="x", padx=20, pady=14, side="bottom", before=boxes)
         self.try_btn = accent_button(row, T("Fix grammar"), self.try_correct, width=150,
                                      height=44)
         self.try_btn.pack(side="left")
@@ -3722,11 +3924,12 @@ class App:
             cv.delete("all")
             mx = max(vals + [1])
             pts = []
+            S = DPI_S
             for i, v in enumerate(vals):
-                pts += [4 + i * (112 / 6), 32 - v / mx * 26]
-            cv.create_line(*pts, fill=AMBER, width=2.5, smooth=True, capstyle="round")
-            cv.create_oval(pts[-2] - 3, pts[-1] - 3, pts[-2] + 3, pts[-1] + 3, fill=AMBER,
-                           outline="")
+                pts += [(4 + i * (112 / 6)) * S, (32 - v / mx * 26) * S]
+            cv.create_line(*pts, fill=AMBER, width=2.5 * S, smooth=True, capstyle="round")
+            cv.create_oval(pts[-2] - 3 * S, pts[-1] - 3 * S, pts[-2] + 3 * S,
+                           pts[-1] + 3 * S, fill=AMBER, outline="")
         except Exception:
             pass
 
@@ -3767,6 +3970,7 @@ class App:
         left.grid(row=1, column=0, sticky="new", padx=(0, 7))
         right = ctk.CTkFrame(page, fg_color="transparent")
         right.grid(row=1, column=1, sticky="new", padx=(7, 0))
+        self.settings_cols = (left, right)
 
         # --- API keys
         k = card(left)
@@ -3898,11 +4102,12 @@ class App:
                            ("restore_clipboard", "Put my clipboard back afterwards")):
             r = ctk.CTkFrame(b, fg_color="transparent")
             r.pack(fill="x", padx=20, pady=3)
-            ctk.CTkLabel(r, text=T(label), font=ctk.CTkFont(FONT, 13), text_color=SUBTLE,
-                         anchor="w").pack(side="left")
             s = ctk.CTkSwitch(r, text="", width=46, progress_color=PURPLE,
                               button_color="white")
             s.pack(side="right")
+            ctk.CTkLabel(r, text=T(label), font=ctk.CTkFont(FONT, 13), text_color=SUBTLE,
+                         anchor="w", justify="left", wraplength=280).pack(
+                side="left", fill="x", expand=True)
             if self.cfg.get(key):
                 s.select()
             self.sw[key] = s
@@ -4037,6 +4242,7 @@ class App:
         rs.set(T("14 days"))
         rs.pack(side="right")
         self.stat_tiles = {}
+        self.stat_cards = []
         for i, (key, label, color) in enumerate((
                 ("total", "Total fixes", ("#5B4FD6", "#A99CFF")),
                 ("words", "Words written", ("#0E8C7E", "#7EE8DB")),
@@ -4050,20 +4256,31 @@ class App:
                              text_color=color, height=36)
             v.pack(anchor="w", padx=18, pady=(2, 14))
             self.stat_tiles[key] = v
+            self.stat_cards.append(t)
         ch = card(page, T("Fixes per day"))
-        ch.grid(row=2, column=0, columnspan=4, sticky="ew", pady=7)
-        self.chart = tk.Canvas(ch, height=200, highlightthickness=0, bd=0)
+        ch.grid(row=3, column=0, columnspan=4, sticky="ew", pady=7)
+        self.chart_card = ch
+        self.chart = tk.Canvas(ch, height=int(200 * DPI_S), highlightthickness=0, bd=0)
         self.chart.pack(fill="x", padx=18, pady=(8, 16))
-        self.chart.bind("<Configure>", lambda e: self.draw_chart(animate=False))
+        self._chart_job = None
+
+        def chart_resized(_e):                 # redraw once the resize settles
+            if self._chart_job:
+                self.root.after_cancel(self._chart_job)
+            self._chart_job = self.root.after(60, lambda: self.draw_chart(animate=False))
+        self.chart.bind("<Configure>", chart_resized)
         mi = card(page, T("Your most common mistakes"))
-        mi.grid(row=3, column=0, columnspan=2, sticky="nsew", pady=7, padx=(0, 7))
+        mi.grid(row=4, column=0, columnspan=2, sticky="nsew", pady=7, padx=(0, 7))
+        self.mist_card = mi
         self.mist_frame = ctk.CTkFrame(mi, fg_color="transparent")
         self.mist_frame.pack(fill="x", padx=18, pady=(8, 16))
         us = card(page, T("How you use it"))
-        us.grid(row=3, column=2, columnspan=2, sticky="nsew", pady=7, padx=(7, 0))
+        us.grid(row=4, column=2, columnspan=2, sticky="nsew", pady=7, padx=(7, 0))
+        self.use_card = us
         row = ctk.CTkFrame(us, fg_color="transparent")
         row.pack(fill="x", padx=18, pady=(8, 16))
-        self.donut = tk.Canvas(row, width=150, height=150, highlightthickness=0, bd=0)
+        self.donut = tk.Canvas(row, width=int(150 * DPI_S), height=int(150 * DPI_S),
+                               highlightthickness=0, bd=0)
         self.donut.pack(side="left")
         self.legend = ctk.CTkFrame(row, fg_color="transparent")
         self.legend.pack(side="left", padx=16, fill="y")
@@ -4121,16 +4338,18 @@ class App:
         cv.delete("all")
         for w in self.legend.winfo_children():
             w.destroy()
+        S = DPI_S
+        a, b2, wd = 10 * S, 140 * S, int(22 * S)
         if not total:
-            cv.create_oval(10, 10, 140, 140, outline=FIELD[1 if dark else 0], width=22)
+            cv.create_oval(a, a, b2, b2, outline=FIELD[1 if dark else 0], width=wd)
         start = 90
         for key, label, color in names:
             n = acts.get(key, 0)
             if not n:
                 continue
             extent = -360 * n / total
-            cv.create_arc(10, 10, 140, 140, start=start, extent=extent - 0.01,
-                          style="arc", outline=color, width=22)
+            cv.create_arc(a, a, b2, b2, start=start, extent=extent - 0.01,
+                          style="arc", outline=color, width=wd)
             start += extent
             r = ctk.CTkFrame(self.legend, fg_color="transparent")
             r.pack(anchor="w", pady=2)
@@ -4139,10 +4358,10 @@ class App:
             ctk.CTkLabel(r, text=f"{T(label)} · {round(n / total * 100)}%",
                          font=ctk.CTkFont(FONT, 12), text_color=SUBTLE, height=18).pack(
                 side="left", padx=8)
-        cv.create_text(75, 68, text=str(total), fill=TEXT[1 if dark else 0],
-                       font=(FONT, 20, "bold"))
-        cv.create_text(75, 92, text=T("actions"), fill=MUTED[1 if dark else 0],
-                       font=(FONT, 9))
+        cv.create_text(75 * S, 68 * S, text=str(total), fill=TEXT[1 if dark else 0],
+                       font=px_font(20, "bold"))
+        cv.create_text(75 * S, 92 * S, text=T("actions"), fill=MUTED[1 if dark else 0],
+                       font=px_font(9))
 
     def draw_chart(self, animate=True, step=0):
         cv = self.chart
@@ -4161,8 +4380,9 @@ class App:
         steps = 12
         k = min(1.0, step / steps) if animate else 1.0
         k = 1 - (1 - k) ** 3
-        gap = 10 if n <= 14 else 5
-        base, top = h - 24, 20
+        S = DPI_S
+        gap = (10 if n <= 14 else 5) * S
+        base, top = h - 24 * S, 20 * S
         bw = (w - gap * (n + 1)) / n
         palette = [PURPLE, "#8E7CF8", BLUE, TEAL]
         muted, text = MUTED[1 if dark else 0], TEXT[1 if dark else 0]
@@ -4171,20 +4391,20 @@ class App:
             x0 = gap + i * (bw + gap)
             col = AMBER if i == best else palette[i % len(palette)]
             if v:
-                bh = max((base - top) * v / mx * k, 6)
-                r = min(7, bw / 2)
+                bh = max((base - top) * v / mx * k, 6 * S)
+                r = min(7 * S, bw / 2)
                 y0 = base - bh
                 cv.create_rectangle(x0, y0 + r, x0 + bw, base, fill=col, outline="")
                 cv.create_oval(x0, y0, x0 + bw, y0 + 2 * r, fill=col, outline="")
-                if k >= 1 and bw > 14:
-                    cv.create_text(x0 + bw / 2, y0 - 9, text=str(v), fill=text,
-                                   font=(FONT, 9, "bold"))
+                if k >= 1 and bw > 14 * S:
+                    cv.create_text(x0 + bw / 2, y0 - 9 * S, text=str(v), fill=text,
+                                   font=px_font(9, "bold"))
             else:
                 cv.create_line(x0, base, x0 + bw, base, fill=muted)
             if n <= 14 or i % 3 == 0:
                 d = time.strptime(keys[i], "%Y-%m-%d")
-                cv.create_text(x0 + bw / 2, base + 13, text=str(d.tm_mday), fill=muted,
-                               font=(FONT, 9))
+                cv.create_text(x0 + bw / 2, base + 13 * S, text=str(d.tm_mday), fill=muted,
+                               font=px_font(9))
         if animate and step < steps:
             self.root.after(28, lambda: self.draw_chart(True, step + 1))
 
@@ -5138,7 +5358,8 @@ class SplashScreen:
         W, H = int(560 * sc), int(340 * sc)
         self.W, self.H = W, H
         sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
-        self.root.geometry(f"{W}x{H}+{(sw - W) // 2}+{(sh - H) // 2}")
+        self.pos = ((sw - W) // 2, (sh - H) // 2)
+        self.root.geometry(f"{W}x{H}+{self.pos[0]}+{self.pos[1]}")
         self.root.configure(bg=self.KEY)
         try:
             self.root.attributes("-transparentcolor", self.KEY)
@@ -5206,7 +5427,7 @@ class SplashScreen:
         self.bg_photo = None
         self.bg_id = self.cv.create_image(0, 0, anchor="nw")
 
-        f = lambda size, w="normal": (FONT, int(size), w)
+        f = lambda size, w="normal": px_font(size, w, sc)
         self.cv.create_text(W // 2, int(210 * sc), text="Gemini Grammar Fix", fill="white",
                             font=f(24, "bold"))
         self.cv.create_text(W // 2, int(242 * sc), text=T("Fix, write and translate in "
@@ -5292,6 +5513,11 @@ class SplashScreen:
             s[1] += s[2]
             self.cv.itemconfigure(s[0], state="normal" if m.sin(s[1]) > -0.2 else "hidden")
         self.root.attributes("-alpha", min(1.0, t / 0.25))
+        try:                                   # keep it pinned in the centre
+            if (self.root.winfo_x(), self.root.winfo_y()) != self.pos:
+                self.root.geometry(f"+{self.pos[0]}+{self.pos[1]}")
+        except tk.TclError:
+            pass
         self.root.after(33, self._tick)
 
     def close(self):
@@ -5324,6 +5550,7 @@ def show_splash():
 
 
 if __name__ == "__main__":
+    init_dpi()
     handle_command_line()
     _mutex = single_instance_guard()
     try:
